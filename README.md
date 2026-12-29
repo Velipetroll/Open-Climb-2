@@ -19,6 +19,8 @@
 - Cocos2d-x v3 cloned into `third_party/cocos2d-x/`
 
 ## Setup & Build (Linux)
+> *Note: For best compatibility, assets from `0.43.0` builds are recommended (other versions may differ in layout or data format).*
+
 ```bash
 # 1. Extract your own assets into ./assets/Common (or set HCR2_ASSET_ROOT)
 # 2. Extract fnx.key from your own copy:
