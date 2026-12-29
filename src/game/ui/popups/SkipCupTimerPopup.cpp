@@ -43,8 +43,11 @@ void updateTimerLabels(cocos2d::Node* root, const std::string& eventId, int32_t 
     if (auto* timeLbl = dynamic_cast<cocos2d::ui::Text*>(
             detail::utilsFindChildByName(root, "remainingTime"))) {
         const float remF = static_cast<float>(remaining);
-        timeLbl->setString(remaining > 60 ? Utils::formatToHourMin(remF)
-                                          : Utils::formatToMinSec(remF));
+        const std::string newTime = remaining > 60 ? Utils::formatToHourMin(remF)
+                                                   : Utils::formatToMinSec(remF);
+        if (timeLbl->getString() != newTime) {
+            timeLbl->setString(newTime);
+        }
     }
 
     const RewardState state = RewardManager::getInstance().getRewardState(eventId);
@@ -58,7 +61,10 @@ void updateTimerLabels(cocos2d::Node* root, const std::string& eventId, int32_t 
     if (auto* costLbl = dynamic_cast<cocos2d::ui::Text*>(
             detail::utilsFindChildByName(root, "gemPrice"))) {
         const int32_t gems = Economy::getInstance().convertTimeToGems(remaining);
-        costLbl->setString(Utils::makeString("%d", gems));
+        const std::string newCost = Utils::makeString("%d", gems);
+        if (costLbl->getString() != newCost) {
+            costLbl->setString(newCost);
+        }
     }
 }
 

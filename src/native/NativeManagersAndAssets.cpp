@@ -1257,12 +1257,11 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                         ss->setVisible(false);
                                     }
                                     const std::string timeStr = bestReplay ? Utils::formatTime(bestReplay->time(), true) : "--.--s";
-                                    if (auto* img10 = findChildNode(itemNode, "Image_10")) {
+                                    if (auto* img10 = findChildNode(itemNode, "Image_10"); img10 && img10->getParent()) {
                                         if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
-                                            const cocos2d::Size sz = img10->getContentSize();
-                                            timeLbl->setPosition(cocos2d::Vec2(sz.width * 0.5f, sz.height * 0.5f));
+                                            timeLbl->setPosition(img10->getPosition());
                                             timeLbl->setTextColor(cocos2d::Color4B(40, 40, 40, 255));
-                                            img10->addChild(timeLbl);
+                                            img10->getParent()->addChild(timeLbl, img10->getLocalZOrder() + 1);
                                         }
                                     } else if (auto* statsNode = findChildNode(itemNode, "stats")) {
                                         if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {

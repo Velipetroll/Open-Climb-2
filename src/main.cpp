@@ -241,6 +241,7 @@ void configureAssetPaths() {
         cwd + "/assets/HD/ui/cocosstudio",
         cwd + "/assets/Common",
         cwd + "/assets/Common/ui/cocosstudio",
+        cwd + "/assets/Common/ui/cocosstudio/Font",
         cwd + "/assets/Common/ui/cocosstudio/achievements",
         cwd + "/assets/Common/ui/cocosstudio/animations",
         cwd + "/assets/Common/ui/cocosstudio/customization",
