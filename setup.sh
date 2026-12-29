@@ -74,6 +74,25 @@ else
     echo "[1/4] third_party/cocos2d-x already present (skipping clone)."
 fi
 
+# 2b. Fetch Cocos2d-x external source deps (v3-deps-69) if missing
+if [[ ! -f "third_party/cocos2d-x/external/ConvertUTF/ConvertUTF.c" ]]; then
+    echo "[1/4] Fetching Cocos2d-x external deps (v3-deps-69)..."
+    DEPS_DIR="$TMP_DIR/cocos-deps"
+    git clone --depth 1 --filter=blob:none --sparse --branch v3-deps-69 \
+        https://github.com/cocos2d/cocos2d-x-3rd-party-libs-bin.git "$DEPS_DIR"
+    git -C "$DEPS_DIR" sparse-checkout set \
+        clipper ConvertUTF edtaa3func flatbuffers json poly2tri tinyxml2 unzip xxhash xxtea
+    for dep in clipper ConvertUTF edtaa3func flatbuffers json poly2tri tinyxml2 unzip xxhash xxtea; do
+        rm -rf "third_party/cocos2d-x/external/$dep"
+        cp -a "$DEPS_DIR/$dep" "third_party/cocos2d-x/external/$dep"
+    done
+fi
+
+# 2c. Apply C++20/Linux & Open Climb 2 compatibility patches to Cocos2d-x v3.7
+if [[ -f "tools/patch_cocos2d.py" ]]; then
+    python3 tools/patch_cocos2d.py third_party/cocos2d-x
+fi
+
 # 3. Locate user-supplied APK (if not passed explicitly)
 if [[ -z "$APK_PATH" ]]; then
     shopt -s nullglob
