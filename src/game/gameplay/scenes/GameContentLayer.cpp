@@ -1776,6 +1776,7 @@ void GameContentLayer::handleGameEnd(float dt) {
         PlayerInfo::getInstance().setWcRank(rank);
         const int32_t tier = GameData::getInstance().getTierByRank(static_cast<int32_t>(rank));
         PlayerInfo::getInstance().setAllowedLevelTier(tier);
+        PlayerInfo::getInstance().save();
 
         if (getGameMode() == GameMode::Challenge) {
             updateLocalChallengeResult();

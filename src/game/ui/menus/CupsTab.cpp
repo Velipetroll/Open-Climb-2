@@ -6,6 +6,7 @@
 #include "hcr2/MenuTabs.h"
 #include "hcr2/ResponsiveLayout.h"
 
+#include <cmath>
 #include <new>
 
 namespace hcr2 {
@@ -37,10 +38,19 @@ void applyProgressProgram(cocos2d::Node* node, cocos2d::GLProgram* prog) {
     if (!node || !prog) {
         return;
     }
-    node->setGLProgram(prog);
+    auto* shared = cocos2d::GLProgramState::getOrCreateWithGLProgram(prog);
+    if (node->getGLProgram() != prog || node->getGLProgramState() == shared) {
+        if (auto* st = cocos2d::GLProgramState::create(prog)) {
+            node->setGLProgramState(st);
+        }
+    }
     if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(node)) {
         if (auto* vr = img->getVirtualRenderer()) {
-            vr->setGLProgram(prog);
+            if (vr->getGLProgram() != prog || vr->getGLProgramState() == shared) {
+                if (auto* vrSt = cocos2d::GLProgramState::create(prog)) {
+                    vr->setGLProgramState(vrSt);
+                }
+            }
         }
     }
 }
@@ -171,6 +181,19 @@ void CupsTab::animateWCProgress(std::shared_ptr<::RaceEventStatus> status) {
 
     m_currentPoints = oldPtsF;
     refreshProgressBar(oldPtsF);
+
+    if (std::fabs(deltaPts) < 1e-5f) {
+        m_currentPoints = curPtsF;
+        m_isAnimatingProgress = 0;
+        if (m_leagueSummary) {
+            m_leagueSummary->stopAllActions();
+            m_leagueSummary->setScale(1.0f);
+        }
+        if (blocker) blocker->setVisible(false);
+        if (pivot) pivot->setVisible(false);
+        refreshProgressBar(curPtsF);
+        return;
+    }
 
     if (deltaPts > 0.0f) {
         detail::soundManagerPlayEffect("rank-up-start", false, 1.0f, 1.0f);

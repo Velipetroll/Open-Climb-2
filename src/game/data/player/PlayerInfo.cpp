@@ -242,7 +242,10 @@ void PlayerInfo::setWcRank(float rank) {
     if (!m_gameStatus) return;
     if (rank < 0.0f) rank = 0.0f;
     m_gameStatus->set_wcrank(rank);
-    m_gameStatus->set_maxwcrank(rank);
+    if (rank > m_gameStatus->maxwcrank()) {
+        m_gameStatus->set_maxwcrank(rank);
+    }
+    changed();
 }
 
 int32_t PlayerInfo::getDiamonds() const {

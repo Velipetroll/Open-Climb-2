@@ -1095,13 +1095,26 @@ void resultCardSetRankProgressUniform(cocos2d::Node* progBar, GLint uniformLoc, 
         return;
     }
     const float uVal = detail::cupsTabRankToProgress(value);
+    if (auto* prog = progBar->getGLProgram()) {
+        auto* shared = cocos2d::GLProgramState::getOrCreateWithGLProgram(prog);
+        if (progBar->getGLProgramState() == shared) {
+            if (auto* st = cocos2d::GLProgramState::create(prog)) {
+                progBar->setGLProgramState(st);
+            }
+        }
+    }
     if (auto* state = progBar->getGLProgramState()) {
         state->setUniformFloat(uniformLoc, uVal);
     }
     if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(progBar)) {
         if (auto* vr = img->getVirtualRenderer()) {
             if (auto* prog = progBar->getGLProgram()) {
-                vr->setGLProgram(prog);
+                auto* shared = cocos2d::GLProgramState::getOrCreateWithGLProgram(prog);
+                if (vr->getGLProgram() != prog || vr->getGLProgramState() == shared) {
+                    if (auto* vrSt = cocos2d::GLProgramState::create(prog)) {
+                        vr->setGLProgramState(vrSt);
+                    }
+                }
             }
             if (auto* vrState = vr->getGLProgramState()) {
                 vrState->setUniformFloat(uniformLoc, uVal);

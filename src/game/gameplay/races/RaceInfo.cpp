@@ -539,8 +539,20 @@ void RaceInfo::wcReplaysReady(std::shared_ptr<::WCRace> wcRace,
     if (wcRace == nullptr || repCnt == 0) {
         m_wcRace = std::make_shared<::WCRace>();
         cocos2d::log("No replays received from server");
-        m_wcRace->add_racefinishwcranks(0.0f);
-        m_wcRace->add_racefinishwcranks(0.0f);
+        const bool useCupMatch = GameData::getInstance().useCupPlayerMatching;
+        if (!m_rankDeltas.empty() && useCupMatch) {
+            for (float d : m_rankDeltas) {
+                m_wcRace->add_racefinishwcranks(d);
+            }
+        } else if (wcRace != nullptr && wcRace->racefinishwcranks_size() > 0) {
+            const float myRank = PlayerInfo::getInstance().getWcRank();
+            for (int32_t i = 0; i < wcRace->racefinishwcranks_size(); ++i) {
+                m_wcRace->add_racefinishwcranks(wcRace->racefinishwcranks(i) - myRank);
+            }
+        } else {
+            m_wcRace->add_racefinishwcranks(0.0f);
+            m_wcRace->add_racefinishwcranks(0.0f);
+        }
         m_state = RaceInfoState::Ready;
         m_stateEvent(RaceInfoState::Ready);
         return;

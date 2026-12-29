@@ -9,6 +9,7 @@
 #include "hcr2/MenuTabs.h"
 #include "hcr2/Missions.h"
 #include "hcr2/OnlineCore.h"
+#include "hcr2/PlayerInfo.h"
 #include "hcr2/Popups.h"
 #include "hcr2/PopupsExt.h"
 #include "hcr2/Primitives.h"
@@ -216,11 +217,24 @@ int32_t gameServerGetDivisionReplays(const std::string& /*levelId*/, const std::
 int32_t gameServerGetRaceReplays(const std::string& /*levelId*/, const std::string& /*vehicleId*/, ReplaysCallback /*cb*/) { return -1; }
 int32_t gameServerGetStarReplaysDistance(const std::string& /*levelId*/, const std::vector<float>& /*targets*/, ReplaysCallback /*cb*/) { return -1; }
 int32_t gameServerGetStarReplaysFixed(const std::string& /*levelId*/, const std::vector<float>& /*targets*/, ReplaysCallback /*cb*/) { return -1; }
+namespace {
+
+void populateOfflineWcFinishRanks(::WCRace& wcRace) {
+    const float curRank = PlayerInfo::getInstance().getWcRank();
+    wcRace.add_racefinishwcranks(curRank + 0.18f);
+    wcRace.add_racefinishwcranks(curRank + 0.06f);
+    wcRace.add_racefinishwcranks(std::max(0.0f, curRank - 0.04f));
+    wcRace.add_racefinishwcranks(std::max(0.0f, curRank - 0.10f));
+}
+
+} // namespace
+
 int32_t gameServerGetWcCups(const std::string& /*levelId*/, const std::string& /*vehicleId*/, float /*difficulty*/, WcCupsCallback cb) {
     if (cb) {
         auto cups = std::make_shared<std::vector<std::shared_ptr<::Cup>>>();
         cups->push_back(std::make_shared<::Cup>());
         auto wcRace = std::make_shared<::WCRace>();
+        populateOfflineWcFinishRanks(*wcRace);
         cb(std::move(cups), std::move(wcRace), 1, 1);
     }
     return 1;
@@ -228,6 +242,7 @@ int32_t gameServerGetWcCups(const std::string& /*levelId*/, const std::string& /
 int32_t gameServerGetWcRaceReplays(const std::string& /*levelId*/, const std::string& /*vehicleId*/, float /*difficulty*/, const std::vector<std::string>& /*exclude*/, LevelType /*levelType*/, WcRaceCallback cb) {
     if (cb) {
         auto wcRace = std::make_shared<::WCRace>();
+        populateOfflineWcFinishRanks(*wcRace);
         cb(std::move(wcRace), 1, 1);
     }
     return 1;

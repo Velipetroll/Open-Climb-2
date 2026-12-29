@@ -2,6 +2,10 @@
 #include "hcr2/ResponsiveLayout.h"
 #include "hcr2/UiWidgets.h"
 
+#include <2d/CCSpriteFrameCache.h>
+#include <platform/CCFileUtils.h>
+#include <ui/UIImageView.h>
+
 #include <new>
 
 namespace hcr2 {
@@ -76,6 +80,25 @@ void MenuOverlay::updateAmounts() {
             glState->setUniformFloat(m_progressUniformLoc, uVal);
         }
     }
+
+    if (curLeague != nullptr && !curLeague->icon.empty()) {
+        if (auto* iconNode = dynamic_cast<cocos2d::ui::ImageView*>(
+                detail::utilsFindChildByName(this, "leagueIcon"))) {
+            const std::string& raw = curLeague->icon;
+            auto* sfc = cocos2d::SpriteFrameCache::getInstance();
+            auto* fu  = cocos2d::FileUtils::getInstance();
+            constexpr const char* kPrefix = "ui/cocosstudio/";
+            if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
+                iconNode->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
+            } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
+                iconNode->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
+            } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
+                iconNode->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
+            } else {
+                iconNode->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+            }
+        }
+    }
 }
 
 void MenuOverlay::setSettingsButtonVisible(bool visible) {
@@ -113,7 +136,9 @@ bool MenuOverlay::init() {
 
     m_progressBar = detail::utilsFindChildByName(this, "progressBar");
     if (m_progressBar != nullptr && m_progressProgram != nullptr) {
-        m_progressBar->setGLProgram(m_progressProgram);
+        if (auto* st = cocos2d::GLProgramState::create(m_progressProgram)) {
+            m_progressBar->setGLProgramState(st);
+        }
     }
 
     m_coinsText = dynamic_cast<cocos2d::ui::Text*>(

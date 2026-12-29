@@ -1156,6 +1156,9 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                         if (!evDef) {
                             return;
                         }
+                        if (evDef->levels.empty() && !evDef->levelFiles.empty()) {
+                            RaceEventManager::getInstance().initEvents();
+                        }
                         auto* dir = cocos2d::Director::getInstance();
                         cocos2d::Scene* scene = dir ? dir->getRunningScene() : nullptr;
                         if (!scene || scene->getChildByName("cup_info_popup_native") != nullptr) {
@@ -1189,6 +1192,9 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                         }
                         popup->setPosition(cocos2d::Vec2(visSize.width * 0.5f, visSize.height * 0.5f));
                         if (auto* bg0 = findChildNode(popup, "background_0")) {
+                            if (auto* bgW = dynamic_cast<cocos2d::ui::Widget*>(bg0)) {
+                                bgW->setTouchEnabled(true);
+                            }
                             const cocos2d::Size bgSz = bg0->getContentSize();
                             if (bgSz.width > 10.0f && bgSz.height > 10.0f) {
                                 const float fitScale = std::min(visSize.width / bgSz.width,
@@ -1202,15 +1208,12 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                         wrapper->addChild(popup, 1);
 
                         if (auto* titleLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(popup, "eventTitle"))) {
-                            titleLbl->setString(!evDef->name.empty() ? evDef->name : evDef->id);
-                        }
-                        if (auto* subLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(popup, "subTitle"))) {
-                            const size_t nStages = evDef->levels.size();
-                            subLbl->setString(std::to_string(nStages) + (nStages == 1 ? " RACE" : " RACES"));
+                            const std::string locName = evDef->getLocalizedName();
+                            titleLbl->setString(!locName.empty() ? locName : (!evDef->name.empty() ? evDef->name : evDef->id));
                         }
                         if (auto* lv = dynamic_cast<cocos2d::ui::ListView*>(findChildNode(popup, "grid"))) {
                             lv->removeAllItems();
-                            const float lvW = std::max(320.0f, lv->getContentSize().width);
+                            auto* grid = detail::gridPageDelegateCreate(lv, cocos2d::Size(270.0f, 220.0f), 2u);
                             int32_t stageNum = 1;
                             for (LevelDefinition* ldef : evDef->levels) {
                                 if (!ldef) continue;
@@ -1236,41 +1239,37 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                     itemNode = cocos2d::CSLoader::createNode("time_trial_list_item.csb");
                                 }
 
-                                auto* row = cocos2d::ui::Layout::create();
-                                if (!row) continue;
+                                auto* cell = cocos2d::ui::Widget::create();
+                                if (!cell) continue;
 
                                 if (itemNode != nullptr) {
-                                    cocos2d::Size itemSz = itemNode->getContentSize();
-                                    if (itemSz.width <= 10.0f || itemSz.height <= 10.0f) {
-                                        if (auto* bg = findChildNode(itemNode, "Image_10")) {
-                                            itemSz = bg->getContentSize();
-                                        } else if (auto* bg3 = findChildNode(itemNode, "Image_3")) {
-                                            itemSz = bg3->getContentSize();
-                                        } else if (auto* sbtn = findChildNode(itemNode, "startButton")) {
-                                            itemSz = sbtn->getContentSize();
-                                        }
-                                    }
-                                    const float itemH = (itemSz.height > 10.0f) ? itemSz.height : 130.0f;
-                                    row->setContentSize(cocos2d::Size(lvW, itemH));
-                                    itemNode->setPosition(cocos2d::Vec2(lvW * 0.5f, itemH * 0.5f));
-                                    row->addChild(itemNode);
-                                    cocos2d::ui::Helper::doLayout(itemNode);
+                                    cell->addChild(itemNode);
+                                    cell->setContentSize(cocos2d::Size(0.0f, 95.0f));
 
                                     if (auto* nameLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemNode, "trackName"))) {
                                         nameLbl->setString(trackTitle);
                                     }
-                                    if (!ldef->logo.empty()) {
-                                        loadUiTexture(findChildNode(itemNode, "levelIcon"), ldef->logo);
-                                    }
-                                    if (auto* statsLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemNode, "stats"))) {
-                                        if (bestReplay) {
-                                            statsLbl->setString(Utils::formatTime(bestReplay->time(), true));
-                                        } else {
-                                            statsLbl->setString("--.--s");
-                                        }
+                                    const std::string iconPath = !ldef->logo.empty() ? ldef->logo : evDef->icon;
+                                    if (!iconPath.empty()) {
+                                        loadUiTexture(findChildNode(itemNode, "levelIcon"), iconPath);
                                     }
                                     if (auto* ss = findChildNode(itemNode, "standingsSummary")) {
                                         ss->setVisible(false);
+                                    }
+                                    const std::string timeStr = bestReplay ? Utils::formatTime(bestReplay->time(), true) : "--.--s";
+                                    if (auto* img10 = findChildNode(itemNode, "Image_10")) {
+                                        if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
+                                            const cocos2d::Size sz = img10->getContentSize();
+                                            timeLbl->setPosition(cocos2d::Vec2(sz.width * 0.5f, sz.height * 0.5f));
+                                            timeLbl->setTextColor(cocos2d::Color4B(40, 40, 40, 255));
+                                            img10->addChild(timeLbl);
+                                        }
+                                    } else if (auto* statsNode = findChildNode(itemNode, "stats")) {
+                                        if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
+                                            timeLbl->setPosition(cocos2d::Vec2::ZERO);
+                                            timeLbl->setTextColor(cocos2d::Color4B(40, 40, 40, 255));
+                                            statsNode->addChild(timeLbl);
+                                        }
                                     }
                                     if (auto* startBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(itemNode, "startButton"))) {
                                         startBtn->addClickEventListener([ldef, levelId, wrapper](cocos2d::Ref*) {
@@ -1300,17 +1299,22 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                     }
                                     ++stageNum;
                                 } else {
-                                    row->setContentSize(cocos2d::Size(lvW, 56.0f));
+                                    cell->setContentSize(cocos2d::Size(270.0f, 95.0f));
                                     const std::string timeStr = bestReplay ? Utils::formatTime(bestReplay->time(), true) : "--.--s";
                                     const std::string line = std::to_string(stageNum++) + ".  " + trackTitle + "  -  " + timeStr;
-                                    if (auto* txt = cocos2d::ui::Text::create(line, "Font/AgencyFB-SuperBold.ttf", 28.0f)) {
-                                        txt->setPosition(cocos2d::Vec2(lvW * 0.5f, 28.0f));
+                                    if (auto* txt = cocos2d::ui::Text::create(line, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
+                                        txt->setPosition(cocos2d::Vec2(135.0f, 47.5f));
                                         txt->setTextColor(cocos2d::Color4B::WHITE);
                                         txt->enableOutline(cocos2d::Color4B::BLACK, 2);
-                                        row->addChild(txt);
+                                        cell->addChild(txt);
                                     }
                                 }
-                                lv->pushBackCustomItem(row);
+                                cocos2d::ui::Helper::doLayout(cell);
+                                if (grid) {
+                                    detail::gridPageDelegateAddItem(grid, cell);
+                                } else {
+                                    lv->pushBackCustomItem(cell);
+                                }
                             }
                             lv->forceDoLayout();
                         }
