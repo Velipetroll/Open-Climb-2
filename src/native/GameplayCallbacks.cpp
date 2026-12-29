@@ -270,9 +270,6 @@ void gameUiLayerOnGameStateChanged(GameUiLayer* self, GameState state) {
         if (self->m_fuelBar) {
             self->m_fuelBar->setVisible(visible);
         }
-        if (self->m_pauseButton) {
-            self->m_pauseButton->setVisible(visible);
-        }
         if (self->m_studioRoot) {
             if (cocos2d::Node* pstats = detail::utilsFindChildByName(self->m_studioRoot, "playerStats")) {
                 pstats->setVisible(visible);
@@ -282,13 +279,28 @@ void gameUiLayerOnGameStateChanged(GameUiLayer* self, GameState state) {
     switch (state) {
         case GameState::Intro:
             setHudVisible(false);
+            if (self->m_pauseButton) {
+                self->m_pauseButton->setVisible(false);
+            }
             if (self->m_boostButton) {
                 self->m_boostButton->setVisible(false);
             }
             break;
         case GameState::Starting:
+            setHudVisible(true);
+            if (self->m_boostButton) {
+                self->m_boostButton->setVisible(GameData::getInstance().boostEnabled);
+            }
+            self->updateCoins();
+            if (self->m_fuelBar) {
+                self->m_fuelBar->setPercent(100.0f);
+            }
+            break;
         case GameState::Running:
             setHudVisible(true);
+            if (self->m_pauseButton) {
+                self->m_pauseButton->setVisible(true);
+            }
             if (self->m_boostButton) {
                 self->m_boostButton->setVisible(GameData::getInstance().boostEnabled);
             }
@@ -299,6 +311,9 @@ void gameUiLayerOnGameStateChanged(GameUiLayer* self, GameState state) {
             break;
         case GameState::ResultScreen:
             setHudVisible(false);
+            if (self->m_pauseButton) {
+                self->m_pauseButton->setVisible(false);
+            }
             if (self->m_boostButton) {
                 self->m_boostButton->setVisible(false);
             }

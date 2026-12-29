@@ -31,6 +31,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
+#else
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 #include <platform/CCFileUtils.h>
 #include <platform/desktop/CCGLViewImpl-desktop.h>
@@ -163,18 +166,75 @@ void captureShot(const std::string& path) {
     dir->getEventDispatcher()->addEventListenerWithFixedPriority(listener, 1);
 }
 
+#if CC_TARGET_PLATFORM == CC_PLATFORM_LINUX
+// Work around Cocos2d-x FileUtilsLinux shadowing FileUtils::_writablePath,
+// which otherwise ignores setWritablePath() and forces ~/.config/<exe>/.
+class UserDataFileUtilsLinux final : public cocos2d::FileUtils {
+public:
+    explicit UserDataFileUtilsLinux(std::string writablePath)
+        : m_writablePath(std::move(writablePath)) {}
+
+    bool init() override {
+        char fullpath[4096] = {0};
+        const ssize_t length = readlink("/proc/self/exe", fullpath, sizeof(fullpath) - 1);
+        if (length > 0) {
+            fullpath[length] = '\0';
+            const std::string appPath(fullpath);
+            const auto slash = appPath.find_last_of('/');
+            _defaultResRootPath =
+                (slash != std::string::npos ? appPath.substr(0, slash) : appPath) + "/Resources/";
+        }
+        return cocos2d::FileUtils::init();
+    }
+
+    void setWritablePath(const std::string& writablePath) override {
+        m_writablePath = writablePath;
+        _writablePath = writablePath;
+    }
+
+    std::string getWritablePath() const override {
+        std::error_code ec;
+        std::filesystem::create_directories(m_writablePath, ec);
+        return m_writablePath;
+    }
+
+private:
+    bool isFileExistInternal(const std::string& strFilePath) const override {
+        if (strFilePath.empty()) {
+            return false;
+        }
+        std::string strPath = strFilePath;
+        if (!isAbsolutePath(strPath)) {
+            strPath.insert(0, _defaultResRootPath);
+        }
+        struct stat sts {};
+        return stat(strPath.c_str(), &sts) != -1;
+    }
+
+    std::string m_writablePath;
+};
+#endif
+
 void configureAssetPaths() {
     namespace fs = std::filesystem;
     hcr2::DataManager::setAssetRoot("assets/Common");
-
-    auto* fu = cocos2d::FileUtils::getInstance();
-    if (!fu) return;
-    fu->setPopupNotify(false);
 
     const std::string cwd = fs::current_path().generic_string();
     const std::string userDataDir = cwd + "/userdata/";
     std::error_code ec;
     fs::create_directories(userDataDir, ec);
+#if CC_TARGET_PLATFORM == CC_PLATFORM_LINUX
+    auto* linuxFu = new UserDataFileUtilsLinux(userDataDir);
+    if (linuxFu->init()) {
+        cocos2d::FileUtils::setDelegate(linuxFu);
+    } else {
+        delete linuxFu;
+    }
+#endif
+
+    auto* fu = cocos2d::FileUtils::getInstance();
+    if (!fu) return;
+    fu->setPopupNotify(false);
     fu->setWritablePath(userDataDir);
     std::vector<std::string> searchPaths = {
         cwd + "/assets/HD",
@@ -212,7 +272,7 @@ void installKeyboardControls() {
             case cocos2d::EventKeyboard::KeyCode::KEY_ESCAPE:
                 if (gcl && gcl->m_pauseCount > 0) {
                     gcl->resume();
-                } else if (ui) {
+                } else if (ui && ui->m_pauseButton && ui->m_pauseButton->isVisible()) {
                     ui->showPauseMenu();
                 }
                 break;

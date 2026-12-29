@@ -762,6 +762,7 @@ void GameUiLayer::initStudio(const std::string& csbPath) {
                 detail::gameUiLayerOnPauseClick(this, sender);
             });
             m_pauseButton->setLocalZOrder(1000);
+            m_pauseButton->setVisible(false);
         }
     }
 

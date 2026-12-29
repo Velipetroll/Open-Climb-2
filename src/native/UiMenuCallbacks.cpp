@@ -750,12 +750,21 @@ void flagSelectionOnFlagClicked(FlagSelection* self, const std::string& flagName
     if (!flagName.empty()) {
         PlayerInfo::getInstance().setPlayerFlag(flagName);
         PlayerInfo::getInstance().save();
-        if (auto* host = overlayHostNode(self)) {
-            for (cocos2d::Node* child : host->getChildren()) {
-                if (auto* prof = dynamic_cast<PlayerProfileScreen*>(child)) {
-                    prof->flagChanged(flagName);
-                }
+
+        std::function<void(cocos2d::Node*)> notifyProfiles = [&](cocos2d::Node* node) {
+            if (!node) return;
+            if (auto* prof = dynamic_cast<PlayerProfileScreen*>(node)) {
+                prof->flagChanged(flagName);
             }
+            for (cocos2d::Node* child : node->getChildren()) {
+                notifyProfiles(child);
+            }
+        };
+
+        cocos2d::Node* root = overlayHostNode(self);
+        notifyProfiles(root);
+        if (self != nullptr && self->getParent() != nullptr && self->getParent() != root) {
+            notifyProfiles(self->getParent());
         }
     }
     safeRemoveFromParent(self);

@@ -72,17 +72,31 @@ void PlayerProfileScreen::updateButtonText() {
 
 // PlayerProfileScreen::flagChanged(const std::string&)
 void PlayerProfileScreen::flagChanged(const std::string& flag) {
-    auto* flagImg = dynamic_cast<cocos2d::ui::ImageView*>(detail::findChildNode(m_rootNode, "flag"));
-    if (!flagImg) return;
+    auto* flagNode = detail::findChildNode(m_rootNode, "flag");
+    if (!flagNode) return;
 
     auto* sfc = cocos2d::SpriteFrameCache::getInstance();
+    if (sfc && sfc->getSpriteFrameByName("default") == nullptr) {
+        sfc->addSpriteFramesWithFile("ui/cocosstudio/elements/flag_atlas.plist");
+    }
     std::string lower = flag;
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (!lower.empty() && sfc && sfc->getSpriteFrameByName(lower) != nullptr) {
-        flagImg->loadTexture(lower, cocos2d::ui::Widget::TextureResType::PLIST);
-    } else if (sfc && sfc->getSpriteFrameByName("default") != nullptr) {
-        flagImg->loadTexture("default", cocos2d::ui::Widget::TextureResType::PLIST);
+    const char* frameName = (!lower.empty() && sfc && sfc->getSpriteFrameByName(lower) != nullptr)
+                                ? lower.c_str()
+                                : "default";
+    if (auto* flagImg = dynamic_cast<cocos2d::ui::ImageView*>(flagNode)) {
+        if (sfc && sfc->getSpriteFrameByName(frameName) != nullptr) {
+            flagImg->loadTexture(frameName, cocos2d::ui::Widget::TextureResType::PLIST);
+            flagImg->setColor(cocos2d::Color3B::WHITE);
+        }
+    } else if (auto* flagSprite = dynamic_cast<cocos2d::Sprite*>(flagNode)) {
+        if (sfc) {
+            if (auto* frame = sfc->getSpriteFrameByName(frameName)) {
+                flagSprite->setSpriteFrame(frame);
+                flagSprite->setColor(cocos2d::Color3B::WHITE);
+            }
+        }
     }
 }
 
