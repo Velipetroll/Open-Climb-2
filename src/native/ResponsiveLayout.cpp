@@ -2,6 +2,7 @@
 
 #include "hcr2/ResponsiveLayout.h"
 
+#include "hcr2/GameData.h"
 #include "hcr2/GameplayHud.h"
 #include "hcr2/GameplayScenes.h"
 #include "hcr2/Level.h"
@@ -413,8 +414,11 @@ void layoutGenericPopupChildren(cocos2d::Scene* scene, const cocos2d::Size& visS
         // Standard CSB-rooted popup layers (SettingsPopup, PausePopup, DailyRewardPopup,
         // SkipCupTimerPopup, NotEnoughGemsPopup, NotEnoughMoneyPopup, AchievementsPopup, etc.)
         if (auto* layer = dynamic_cast<cocos2d::Layer*>(child)) {
-            // Skip GameContentLayer / RaceResultsScreen / RaceIntroLayer (handled separately)
-            if (dynamic_cast<GameContentLayer*>(layer) || dynamic_cast<RaceResultsScreen*>(layer)) {
+            // Skip GameContentLayer / GameUiLayer / RaceResultsScreen / RaceIntroLayer (handled separately)
+            if (dynamic_cast<GameContentLayer*>(layer) ||
+                dynamic_cast<GameUiLayer*>(layer) ||
+                dynamic_cast<RaceResultsScreen*>(layer) ||
+                dynamic_cast<RaceIntroLayer*>(layer)) {
                 continue;
             }
             layer->setContentSize(visSize);
@@ -649,48 +653,20 @@ void resizeParallaxManager(ParallaxManager* pm, const cocos2d::Size& visSize) {
     if (!pm || visSize.width <= 1.0f || visSize.height <= 1.0f) {
         return;
     }
-    pm->areaSize = visSize;
-    for (cocos2d::Node* child : pm->getChildren()) {
-        if (!child) continue;
-        if (child->getName() == "hcr2_parallax_sky") {
-            const cocos2d::Size texSz = child->getContentSize();
-            if (texSz.width > 1.0f && texSz.height > 1.0f) {
-                child->setPosition(cocos2d::Vec2(visSize.width * 0.5f, visSize.height * 0.5f));
-                // Uniform cover scale so sky never stretches/squashes and covers all corners.
-                const float cover = std::max((visSize.width + 64.0f) / texSz.width,
-                                             (visSize.height + 64.0f) / texSz.height);
-                child->setScale(cover);
-            }
-        }
-    }
-    for (ParallaxLayer* layer : pm->layers) {
-        if (!layer || !layer->config || layer->config->mode != 2u) {
-            continue;
-        }
-        for (ParallaxItem* item : layer->items) {
-            if (!item || !item->sprite) continue;
-            const cocos2d::Size texSz = item->sprite->getContentSize();
-            if (texSz.width <= 1.0f || texSz.height <= 1.0f) continue;
-            const float targetScaleY = item->sprite->getScaleY();
-            // Keep vertical scale unchanged (matches 16:9 height), expand width cleanly
-            // with GL_REPEAT tiling by updating scaleX and UV ratio scaleU.
-            const float newScaleX = (visSize.width + 64.0f) / texSz.width;
-            item->sprite->setScaleX(newScaleX);
-            if (targetScaleY > 1e-4f) {
-                item->scaleU = newScaleX / targetScaleY;
-            }
-        }
-    }
+    pm->refreshLayout(visSize);
 }
 
 void updateGameCamera(GameContentLayer* gcl, const cocos2d::Size& visSize) {
     if (!gcl || visSize.width <= 1.0f || visSize.height <= 1.0f) {
         return;
     }
+    gcl->setContentSize(visSize);
     constexpr float k03 = 0.03f;
     if (gcl->m_orthoCam != nullptr) {
+        const cocos2d::Vec3 orthoPos = gcl->m_orthoCam->getPosition3D();
         gcl->m_orthoCam->initOrthographic(
             visSize.width * k03, visSize.height * k03, -10.0f, 1000.0f);
+        gcl->m_orthoCam->setPosition3D(orthoPos);
     }
     const float aspect = visSize.width / visSize.height;
     // Match exact 16:9 vertical framing on wider windows (expand horizontally),
@@ -698,8 +674,12 @@ void updateGameCamera(GameContentLayer* gcl, const cocos2d::Size& visSize) {
     const float effectiveAspect = std::min(aspect, kBaseAspect);
     gcl->m_cameraAspectScale = 1.0f / (effectiveAspect * 0.63059759f);
     if (gcl->m_perspectiveCam != nullptr) {
-        const cocos2d::Vec3 pos = gcl->m_perspectiveCam->getPosition3D();
-        gcl->m_perspectiveCam->initPerspective(35.0f, aspect, 1.0f, 100.0f);
+        cocos2d::Vec3 pos = gcl->m_perspectiveCam->getPosition3D();
+        gcl->m_perspectiveCam->initPerspective(35.0f, aspect, 1.0f, 1000.0f);
+        if (gcl->m_cameraZoom > 0.0f) {
+            const float zZoom = gcl->m_cameraZoom * (detail::appDelegateGetGraphicsQuality() == 0 ? 0.8f : 1.0f);
+            pos.z = zZoom * GameData::getInstance().minVisibleRange * gcl->m_cameraAspectScale;
+        }
         gcl->m_perspectiveCam->setPosition3D(pos);
     }
     if (gcl->m_parallaxMgr != nullptr) {
@@ -951,6 +931,16 @@ void layoutCustomizeScene(cocos2d::Node* sceneNode, const cocos2d::Size& visSize
     }
 }
 
+void forceTransformDirtyRecursive(cocos2d::Node* node) {
+    if (!node) return;
+    const cocos2d::Vec2 p = node->getPosition();
+    node->setPosition(cocos2d::Vec2(p.x, p.y + 0.5f));
+    node->setPosition(p);
+    for (cocos2d::Node* ch : node->getChildren()) {
+        forceTransformDirtyRecursive(ch);
+    }
+}
+
 void layoutGameUiLayer(cocos2d::Node* uiLayer, cocos2d::Node* studioRoot, const cocos2d::Size& visSize) {
     if (uiLayer) {
         uiLayer->setContentSize(visSize);
@@ -997,26 +987,17 @@ void layoutGameUiLayer(cocos2d::Node* uiLayer, cocos2d::Node* studioRoot, const 
     // Guarantee top-left coin counter stays flush to the edge and gauges stay dead-center horizontally.
     if (auto* pstats = studioRoot->getChildByName("playerStats")) {
         pstats->setPosition(cocos2d::Vec2(0.0f, visSize.height));
+        forceTransformDirtyRecursive(pstats);
     }
     if (auto* mroot = studioRoot->getChildByName("metersRoot")) {
         mroot->setPositionX(visSize.width * 0.5f);
+        forceTransformDirtyRecursive(mroot);
     }
 
     // Keep dynamically created in-game overlays (race intro, level finished, pause) sized to visSize.
     if (auto* ui = dynamic_cast<GameUiLayer*>(uiLayer)) {
         if (auto* intro = dynamic_cast<RaceIntroLayer*>(ui->m_raceIntroLayer)) {
-            intro->setContentSize(visSize);
-            if (intro->m_csbRoot) {
-                intro->m_csbRoot->setContentSize(visSize);
-                cocos2d::ui::Helper::doLayout(intro->m_csbRoot);
-                // Helper::doLayout is not recursive; keep "TAP TO CONTINUE" text centered inside tapToContinue.
-                if (auto* tap = dynamic_cast<cocos2d::ui::Widget*>(
-                        intro->m_csbRoot->getChildByName("tapToContinue"))) {
-                    if (auto* tapText = tap->getChildByName("text")) {
-                        tapText->setPositionX(tap->getContentSize().width * 0.5f);
-                    }
-                }
-            }
+            layoutRaceIntroLayer(intro, intro->m_csbRoot, visSize);
         }
         if (ui->m_levelFinishedNode) {
             ui->m_levelFinishedNode->setContentSize(visSize);
@@ -1028,6 +1009,49 @@ void layoutGameUiLayer(cocos2d::Node* uiLayer, cocos2d::Node* studioRoot, const 
                 ui->m_pausePopup->m_root->setContentSize(visSize);
                 cocos2d::ui::Helper::doLayout(ui->m_pausePopup->m_root);
             }
+        }
+    }
+}
+
+void layoutRaceIntroLayer(cocos2d::Node* introLayer, cocos2d::Node* csbRoot, const cocos2d::Size& visSize) {
+    if (introLayer) {
+        introLayer->setContentSize(visSize);
+        introLayer->setPosition(cocos2d::Vec2::ZERO);
+    }
+    if (!csbRoot) {
+        return;
+    }
+    if (csbRoot->getTag() != 0x48524C08) {
+        const cocos2d::Size baseSz = getNativeRootSize(csbRoot);
+        for (cocos2d::Node* child : csbRoot->getChildren()) {
+            if (!child) continue;
+            const std::string& n = child->getName();
+            if (n == "tapToContinue") {
+                pinNode(child, PinX::Stretch, PinY::Stretch, baseSz);
+            } else {
+                pinNode(child, PinX::Center, PinY::Center, baseSz);
+            }
+        }
+        csbRoot->setTag(0x48524C08);
+    }
+
+    csbRoot->setContentSize(visSize);
+    csbRoot->setPosition(cocos2d::Vec2::ZERO);
+    applyPins(csbRoot, visSize);
+
+    if (auto* lv = dynamic_cast<cocos2d::ui::ListView*>(csbRoot->getChildByName("participants"))) {
+        lv->forceDoLayout();
+        lv->refreshView();
+    }
+    forceTransformDirtyRecursive(csbRoot);
+
+    if (auto* tap = dynamic_cast<cocos2d::ui::Widget*>(csbRoot->getChildByName("tapToContinue"))) {
+        tap->ignoreContentAdaptWithSize(false);
+        tap->setContentSize(visSize);
+        tap->setPosition(cocos2d::Vec2(visSize.width * tap->getAnchorPoint().x,
+                                       visSize.height * tap->getAnchorPoint().y));
+        if (auto* tapText = tap->getChildByName("text")) {
+            tapText->setPositionX(visSize.width * 0.5f);
         }
     }
 }
@@ -1078,6 +1102,7 @@ void layoutRaceResultsScreen(cocos2d::Node* resultsLayer, cocos2d::Node* csbRoot
     if (auto* status = csbRoot->getChildByName("resultStatus")) {
         status->setPosition(cocos2d::Vec2(visSize.width * 0.5f, 528.87f + dhHalf));
     }
+    forceTransformDirtyRecursive(csbRoot);
     if (auto* garageBtn = csbRoot->getChildByName("garageButton")) {
         garageBtn->setPositionX(visSize.width * 0.5f);
     }

@@ -233,6 +233,7 @@ public:
     ~ParallaxManager() override;
 
     void update(float dt) override;
+    void refreshLayout(const cocos2d::Size& visSize);
 
     bool                        paused   = false;               // +0x258
     std::vector<ParallaxLayer*> layers;                         // +0x25C

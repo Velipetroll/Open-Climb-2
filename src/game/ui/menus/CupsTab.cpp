@@ -6,12 +6,73 @@
 #include "hcr2/MenuTabs.h"
 #include "hcr2/ResponsiveLayout.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <new>
+#include <vector>
+
+#include <renderer/CCTexture2D.h>
 
 namespace hcr2 {
 
 namespace {
+
+cocos2d::Texture2D* getLeagueShadowConeTexture() {
+    static cocos2d::Texture2D* s_tex = nullptr;
+    if (s_tex) {
+        return s_tex;
+    }
+    constexpr int kW = 128;
+    constexpr int kH = 135;
+    // Symmetric vertical alpha profile matching header_bg.png from center (0.0) to edge (1.0).
+    constexpr float kProfile[9] = { 186.0f, 182.0f, 161.0f, 134.0f, 104.0f, 72.0f, 43.0f, 18.0f, 0.0f };
+    auto sampleProfile = [&](float d) -> float {
+        const float idxF = std::clamp(d, 0.0f, 1.0f) * 8.0f;
+        const int i0 = std::min(7, static_cast<int>(idxF));
+        const float t = idxF - static_cast<float>(i0);
+        return kProfile[i0] + (kProfile[i0 + 1] - kProfile[i0]) * t;
+    };
+
+    std::vector<uint8_t> rgba(static_cast<size_t>(kW) * static_cast<size_t>(kH) * 4u, 0u);
+    for (int y = 0; y < kH; ++y) {
+        const float v = static_cast<float>(y) / static_cast<float>(kH - 1);
+        const float dy = std::fabs(2.0f * v - 1.0f);
+        for (int x = 0; x < kW; ++x) {
+            const float u = static_cast<float>(x) / static_cast<float>(kW - 1);
+            const float coneR = std::max(0.001f, 1.0f - u);
+            const float dyCone = dy / coneR;
+            float alpha = 0.0f;
+            if (dyCone < 1.0f) {
+                const float vertA = sampleProfile(dyCone);
+                const float invU = 1.0f - u;
+                const float horizFade = invU * invU * (3.0f - 2.0f * invU);
+                alpha = std::clamp(vertA * horizFade, 0.0f, 255.0f);
+            }
+            const size_t off = (static_cast<size_t>(y) * static_cast<size_t>(kW) + static_cast<size_t>(x)) * 4u;
+            rgba[off + 0u] = 0u;
+            rgba[off + 1u] = 0u;
+            rgba[off + 2u] = 0u;
+            rgba[off + 3u] = static_cast<uint8_t>(alpha);
+        }
+    }
+
+    s_tex = new (std::nothrow) cocos2d::Texture2D();
+    if (!s_tex) {
+        return nullptr;
+    }
+    if (!s_tex->initWithData(rgba.data(), rgba.size(),
+                             cocos2d::Texture2D::PixelFormat::RGBA8888,
+                             kW, kH, cocos2d::Size(static_cast<float>(kW), static_cast<float>(kH)))) {
+        delete s_tex;
+        s_tex = nullptr;
+        return nullptr;
+    }
+    cocos2d::Texture2D::TexParams tp{ GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE };
+    s_tex->setTexParameters(tp);
+    s_tex->retain();
+    return s_tex;
+}
 
 void loadLeagueIconSafe(cocos2d::ui::ImageView* img, const LeagueDefinition* league) {
     if (!img || !league || league->icon.empty()) {
@@ -236,6 +297,38 @@ void CupsTab::refreshLeagueSummary(std::shared_ptr<::RaceEventStatus> status) {
         auto* csb = LocalizationManager::getInstance().localizeStudioFile("LeagueSummaryItem.csb");
         if (m_leagueSummary && csb) {
             m_leagueSummary->addChild(csb);
+            if (auto* bg = detail::findChildNode(csb, "background"); bg && bg->getParent()) {
+                if (auto* coneTex = getLeagueShadowConeTexture()) {
+                    const cocos2d::Size bgSz = bg->getContentSize();
+                    const cocos2d::Vec2 bgPos = bg->getPosition();
+                    const float halfW = bgSz.width * 0.5f;
+                    const float wingW = halfW;
+                    const cocos2d::Size texSz = coneTex->getContentSize();
+                    if (texSz.width > 0.0f && texSz.height > 0.0f) {
+                        const float sx = wingW / texSz.width;
+                        const float sy = bgSz.height / texSz.height;
+                        const int zOrder = bg->getLocalZOrder();
+                        if (auto* leftWing = cocos2d::Sprite::createWithTexture(coneTex)) {
+                            leftWing->setName("hcr2_shadow_wing_left");
+                            leftWing->setFlippedX(true);
+                            leftWing->setAnchorPoint(cocos2d::Vec2(1.0f, 0.5f));
+                            leftWing->setPosition(cocos2d::Vec2(bgPos.x - halfW, bgPos.y));
+                            leftWing->setScaleX(sx);
+                            leftWing->setScaleY(sy);
+                            bg->getParent()->addChild(leftWing, zOrder);
+                        }
+                        if (auto* rightWing = cocos2d::Sprite::createWithTexture(coneTex)) {
+                            rightWing->setName("hcr2_shadow_wing_right");
+                            rightWing->setFlippedX(false);
+                            rightWing->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
+                            rightWing->setPosition(cocos2d::Vec2(bgPos.x + halfW, bgPos.y));
+                            rightWing->setScaleX(sx);
+                            rightWing->setScaleY(sy);
+                            bg->getParent()->addChild(rightWing, zOrder);
+                        }
+                    }
+                }
+            }
             detail::gridPageDelegateAddHeader(m_grid, m_leagueSummary);
 
             if (auto* lgBtn = dynamic_cast<cocos2d::ui::Widget*>(detail::findChildNode(m_leagueSummary, "leagueButton"))) {

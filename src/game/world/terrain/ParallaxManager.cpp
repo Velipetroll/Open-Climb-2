@@ -6,6 +6,9 @@
 #include "hcr2/GameplayScenes.h"
 #include "hcr2/Level.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace hcr2 {
 
 namespace {
@@ -173,6 +176,89 @@ void ParallaxManager::update(float dt) {
                     item->ratioX = cfg->ratioBaseX + cfg->ratioVarX * r3;
                     item->ratioY = cfg->ratioBaseY + cfg->ratioVarY * r4;
                 }
+            }
+        }
+    }
+}
+
+void ParallaxManager::refreshLayout(const cocos2d::Size& visSize) {
+    if (visSize.width <= 1.0f || visSize.height <= 1.0f) {
+        return;
+    }
+
+    const cocos2d::Size oldSize = areaSize;
+    const float heightRatio = (oldSize.height > 1.0f) ? (visSize.height / oldSize.height) : 1.0f;
+    areaSize = visSize;
+
+    for (cocos2d::Node* child : getChildren()) {
+        if (!child) continue;
+        if (child->getName() == "hcr2_parallax_sky") {
+            const cocos2d::Size texSz = child->getContentSize();
+            if (texSz.width > 1.0f && texSz.height > 1.0f) {
+                child->setPosition(cocos2d::Vec2(visSize.width * 0.5f, visSize.height * 0.5f));
+                const float cover = std::max((visSize.width + 64.0f) / texSz.width,
+                                             (visSize.height + 64.0f) / texSz.height);
+                child->setScale(cover);
+            }
+        }
+    }
+
+    for (ParallaxLayer* layer : layers) {
+        if (!layer || !layer->config) {
+            continue;
+        }
+        ParallaxLayerConfig* cfg = layer->config;
+        if (cfg->mode == 2u) {
+            for (ParallaxItem* item : layer->items) {
+                if (!item || !item->sprite) {
+                    continue;
+                }
+                cocos2d::Sprite* sprite = item->sprite;
+                const cocos2d::Size texSz = sprite->getContentSize();
+                if (texSz.width <= 1.0f || texSz.height <= 1.0f) {
+                    continue;
+                }
+                const float newScaleX = visSize.width / texSz.width;
+                const float newScaleY = sprite->getScaleY() * heightRatio;
+                sprite->setScaleX(newScaleX);
+                sprite->setScaleY(newScaleY);
+                if (newScaleY > 1e-4f) {
+                    item->scaleU = newScaleX / newScaleY;
+                }
+                if (cfg->zoomFactor >= 0.99f && std::fabs(heightRatio - 1.0f) > 1e-4f) {
+                    sprite->setPositionY(sprite->getPositionY() * heightRatio);
+                }
+
+                cocos2d::Rect rect = sprite->getTextureRect();
+                float rx = rect.origin.x + item->scrollX;
+                float ry = rect.origin.y;
+                const float rw = rect.size.width * item->scaleU;
+                const float rh = rect.size.height;
+                const float zoomFactor = cfg->zoomFactor;
+                const float pad = (1.0f - zoomFactor) * 0.5f;
+                const float padW = pad * rw;
+                const float padH = pad * rh;
+                rx -= padW;
+                ry -= padH;
+                rect.origin.x = rx;
+                rect.origin.y = ry;
+                rect.size.width = rw + padW * 2.0f;
+                rect.size.height = rh + padH * 2.0f;
+                if (zoomFactor < 0.99f && newScaleY > 1e-4f) {
+                    rect.origin.y += (item->scrollY / newScaleY);
+                }
+                if (auto* loopSp = dynamic_cast<ParallaxLoopSprite*>(sprite)) {
+                    loopSp->applyTextureCoords(rect);
+                } else {
+                    sprite->setTextureRect(rect);
+                }
+            }
+        } else if (std::fabs(heightRatio - 1.0f) > 1e-4f) {
+            for (ParallaxItem* item : layer->items) {
+                if (!item || !item->sprite) {
+                    continue;
+                }
+                item->sprite->setPositionY(item->sprite->getPositionY() * heightRatio);
             }
         }
     }

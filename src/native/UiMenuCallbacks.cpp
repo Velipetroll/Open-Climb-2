@@ -124,28 +124,7 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
     if (root) {
         // leaderboard_popup.csb is authored centered around (0, 0).
         root->setPosition(cocos2d::Vec2(visSize.width * 0.5f, visSize.height * 0.5f));
-        const float fitScale = std::min(visSize.width / 860.0f, visSize.height / 600.0f) * 0.92f;
-        if (fitScale > 0.1f && fitScale < 1.0f) {
-            root->setScale(fitScale);
-        }
         popup->addChild(root);
-
-        if (auto* sv = findChildNode(root, "smartView")) {
-            sv->setVisible(false);
-            if (auto* svw = dynamic_cast<cocos2d::ui::Widget*>(sv)) {
-                svw->setTouchEnabled(false);
-            }
-        }
-        if (auto* scv = findChildNode(root, "scrollView")) {
-            scv->setVisible(false);
-            if (auto* scvw = dynamic_cast<cocos2d::ui::Widget*>(scv)) {
-                scvw->setTouchEnabled(false);
-            }
-        }
-        if (auto* lv = dynamic_cast<cocos2d::ui::ListView*>(findChildNode(root, "listView"))) {
-            lv->setVisible(true);
-            lv->setTouchEnabled(true);
-        }
 
         const std::string playerFlag = PlayerInfo::getInstance().getPlayerFlag();
         setFlagImageOnNode(findChildNode(root, "flag"), playerFlag);
@@ -164,9 +143,6 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
             auto& rem = RaceEventManager::getInstance();
             for (RaceEventDefinition* ev : rem.getAllEvents()) {
                 if (!ev) continue;
-                if (ev->levels.empty() && !ev->levelFiles.empty()) {
-                    rem.initEvents();
-                }
                 int32_t foundIdx = -1;
                 for (size_t i = 0; i < ev->levels.size(); ++i) {
                     LevelDefinition* ldef = ev->levels[i];
@@ -259,30 +235,6 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
                 std::sort(rows.begin(), rows.end(), [](const ScoreRow& a, const ScoreRow& b) {
                     return a.timeSec < b.timeSec;
                 });
-                if (rows.empty()) {
-                    const auto allPbs = rm.getPersonalBestsForLevel(tr.levelId);
-                    for (const auto& r : allPbs) {
-                        if (!r || r->finishingstatus() != 0 || r->time() <= 0.0f) {
-                            continue;
-                        }
-                        std::string vName = r->vehicle();
-                        for (VehicleDefinition* vdef : vm.definitionsVec) {
-                            if (vdef && vdef->id == r->vehicle()) {
-                                vName = !vdef->name.empty() ? vdef->name : vdef->id;
-                                break;
-                            }
-                        }
-                        rows.push_back(ScoreRow{
-                            vName,
-                            0,
-                            r->time(),
-                            Utils::formatTime(r->time(), true),
-                        });
-                    }
-                    std::sort(rows.begin(), rows.end(), [](const ScoreRow& a, const ScoreRow& b) {
-                        return a.timeSec < b.timeSec;
-                    });
-                }
             } else {
                 for (VehicleDefinition* vdef : vm.definitionsVec) {
                     if (!vdef) continue;
@@ -313,12 +265,14 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
                 if (!itemLayout) continue;
                 cocos2d::Node* itemCsb = cocos2d::CSLoader::createNode("leaderboard_item.csb");
                 if (itemCsb) {
-                    const float itemH = 48.0f;
+                    float itemH = 68.0f;
                     if (auto* bg = findChildNode(itemCsb, "bg_light")) {
+                        const cocos2d::Size bgSz = bg->getContentSize();
+                        if (bgSz.height > 10.0f) itemH = bgSz.height;
                         bg->setVisible((rank % 2) == 1);
                     }
                     itemLayout->setContentSize(cocos2d::Size(lvW, itemH));
-                    itemCsb->setPosition(cocos2d::Vec2(0.0f, 3.0f));
+                    itemCsb->setPosition(cocos2d::Vec2(lvW * 0.5f, itemH * 0.5f));
                     itemLayout->addChild(itemCsb);
 
                     if (auto* posLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemCsb, "pos"))) {
@@ -334,30 +288,6 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
                         resLbl->setString(r.resultText);
                     }
                     setFlagImageOnNode(findChildNode(itemCsb, "flag"), playerFlag);
-                    if (auto* lgIcon = findChildNode(itemCsb, "leagueIcon")) {
-                        LeagueDefinition* lg = GameData::getInstance().getLeagueByRank(static_cast<int32_t>(pi.getWcRank()));
-                        if (lg && !lg->icon.empty()) {
-                            if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(lgIcon)) {
-                                const std::string& raw = lg->icon;
-                                auto* sfc = cocos2d::SpriteFrameCache::getInstance();
-                                auto* fu = cocos2d::FileUtils::getInstance();
-                                constexpr const char* kPrefix = "ui/cocosstudio/";
-                                if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
-                                    img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
-                                } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
-                                    img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
-                                } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
-                                    img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
-                                } else {
-                                    img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
-                                }
-                            } else {
-                                lgIcon->setVisible(false);
-                            }
-                        } else {
-                            lgIcon->setVisible(false);
-                        }
-                    }
                 } else {
                     itemLayout->setContentSize(cocos2d::Size(lvW, 48.0f));
                     const std::string line = std::to_string(rank) + ".  " + playerName + " (" + r.vehicleName + ")  -  " +
@@ -398,32 +328,10 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
             });
         }
 
-        auto setSelectedTab = [root](int32_t tabIdx) {
-            const char* tabNames[3] = {"tab1", "tab2", "tab3"};
-            for (int32_t i = 0; i < 3; ++i) {
-                if (auto* tab = findChildNode(root, tabNames[i])) {
-                    if (auto* bg = findChildNode(tab, "buttonBg")) {
-                        bg->setOpacity(i == tabIdx ? 255 : 170);
-                    }
-                }
-            }
-        };
-        setSelectedTab(1);
-        const char* tabNames[3] = {"tab1", "tab2", "tab3"};
-        for (int32_t i = 0; i < 3; ++i) {
-            if (auto* tabBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(root, tabNames[i]))) {
-                tabBtn->addClickEventListener([i, setSelectedTab](cocos2d::Ref*) {
-                    AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
-                    setSelectedTab(i);
-                });
-            }
-        }
-
         auto closeFn = [popup](cocos2d::Ref*) {
             AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
             popup->removeFromParentAndCleanup(true);
         };
-        popup->addClickEventListener(closeFn);
         if (auto* okBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(root, "popupOk"))) {
             okBtn->addClickEventListener(closeFn);
         }
@@ -439,7 +347,7 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
         }
     };
     popup->getEventDispatcher()->addEventListenerWithSceneGraphPriority(kb, popup);
-    host->addChild(popup, 110);
+    host->addChild(popup, 100);
 }
 
 inline void updateGroupSelection(std::map<std::string, std::vector<CustomizationDelegate*>>& groups,
@@ -1481,10 +1389,7 @@ void mainMenuSelectLevelOnCupsTabSelect(MainMenuSelectLevel* self, CupGridItem* 
 void mainMenuSelectLevelOnDistanceBtnClicked(MainMenuSelectLevel* self, cocos2d::Ref* sender) {
     (void)sender;
     if (self != nullptr) {
-        self->selectMode(MainMenuSelectLevel::ContentFilter::Distance);
-        if (self->m_carousel != nullptr && self->m_carousel->getItemCount() > 0) {
-            self->m_carousel->scrollToItem(0, true);
-        }
+        self->selectEvent(0);
     }
 }
 
@@ -1504,10 +1409,7 @@ void mainMenuSelectLevelOnEventUnlock(MainMenuSelectLevel* self, CupGridItem* it
 void mainMenuSelectLevelOnEventsBtnClicked(MainMenuSelectLevel* self, cocos2d::Ref* sender) {
     (void)sender;
     if (self != nullptr) {
-        self->selectMode(MainMenuSelectLevel::ContentFilter::Events);
-        if (self->m_carousel != nullptr && self->m_carousel->getItemCount() > 1) {
-            self->m_carousel->scrollToItem(1, true);
-        }
+        self->selectEvent(1);
     }
 }
 
@@ -1521,10 +1423,7 @@ void mainMenuSelectLevelOnKeyReleased(MainMenuSelectLevel* self, cocos2d::EventK
 void mainMenuSelectLevelOnShopBtnClicked(MainMenuSelectLevel* self, cocos2d::Ref* sender) {
     (void)sender;
     if (self != nullptr) {
-        self->selectMode(MainMenuSelectLevel::ContentFilter::Shop);
-        if (self->m_carousel != nullptr && self->m_carousel->getItemCount() > 2) {
-            self->m_carousel->scrollToItem(2, true);
-        }
+        self->selectEvent(2);
     }
 }
 

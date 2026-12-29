@@ -1428,7 +1428,7 @@ void TerrainBlock::onDrawTerrain(const cocos2d::Mat4& transform, uint32_t /*flag
     }
 
     glDisable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
+    glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_ALWAYS);
@@ -1469,7 +1469,7 @@ void TerrainBlock::onDrawSurface(const cocos2d::Mat4& transform, uint32_t /*flag
     }
 
     glEnable(GL_BLEND);
-    glDisable(GL_CULL_FACE);
+    glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_ALWAYS);

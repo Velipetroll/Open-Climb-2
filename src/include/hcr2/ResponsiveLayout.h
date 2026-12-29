@@ -82,6 +82,7 @@ void layoutMenuTab(cocos2d::Node* tabNode, cocos2d::Node* tabRoot, const cocos2d
 void layoutGarageScene(cocos2d::Node* scene, const cocos2d::Size& visSize);
 void layoutCustomizeScene(cocos2d::Node* scene, const cocos2d::Size& visSize);
 void layoutGameUiLayer(cocos2d::Node* uiLayer, cocos2d::Node* studioRoot, const cocos2d::Size& visSize);
+void layoutRaceIntroLayer(cocos2d::Node* introLayer, cocos2d::Node* csbRoot, const cocos2d::Size& visSize);
 void layoutRaceResultsScreen(cocos2d::Node* resultsLayer, cocos2d::Node* csbRoot, const cocos2d::Size& visSize);
 
 } // namespace responsive

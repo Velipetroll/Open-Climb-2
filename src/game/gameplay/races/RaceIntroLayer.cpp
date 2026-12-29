@@ -5,6 +5,7 @@
 
 
 #include "hcr2/RaceFlowUi.h"
+#include "hcr2/ResponsiveLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -427,15 +428,12 @@ void RaceIntroLayer::refreshChallengeInfo() {
 // 15. RaceIntroLayer::initStudio()
 // ----------------------------------------------------------------------------
 void RaceIntroLayer::initStudio() {
-    cocos2d::Size winSize = cocos2d::Director::getInstance()->getWinSize();
-
     m_csbRoot = LocalizationManager::getInstance().localizeStudioFile("race_intro_layer.csb");
     if (m_csbRoot == nullptr) {
         return;
     }
     m_csbRoot->setCascadeOpacityEnabled(false);
     addChild(m_csbRoot);
-    m_csbRoot->setContentSize(winSize);
 
     {
         const std::string& myFlag = PlayerInfo::getInstance().getPlayerFlag();
@@ -678,7 +676,8 @@ void RaceIntroLayer::initStudio() {
         }
     }
 
-    cocos2d::ui::Helper::doLayout(m_csbRoot);
+    responsive::layoutRaceIntroLayer(this, m_csbRoot,
+                                     cocos2d::Director::getInstance()->getVisibleSize());
 }
 
 // ----------------------------------------------------------------------------

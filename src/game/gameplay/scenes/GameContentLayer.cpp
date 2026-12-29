@@ -1039,7 +1039,7 @@ bool GameContentLayer::init(std::shared_ptr<RaceInfo> raceInfo) {
     constexpr float kBaseAspect = 16.0f / 9.0f;
     const float effectiveAspect = std::min(aspect, kBaseAspect);
     m_cameraOffset = cocos2d::Vec2(effectiveAspect * 4.5f, 0.0f);
-    m_perspectiveCam = cocos2d::Camera::createPerspective(35.0f, aspect, 1.0f, 100.0f);
+    m_perspectiveCam = cocos2d::Camera::createPerspective(35.0f, aspect, 1.0f, 1000.0f);
     m_cameraAspectScale = 1.0f / (effectiveAspect * 0.63059759f);
     if (m_perspectiveCam != nullptr) {
         m_perspectiveCam->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
