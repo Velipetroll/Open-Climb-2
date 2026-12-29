@@ -1291,6 +1291,9 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                         });
                                     }
                                     if (auto* lbBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(itemNode, "leaderboardButton"))) {
+                                        lbBtn->setTouchEnabled(true);
+                                        lbBtn->setSwallowTouches(true);
+                                        lbBtn->setPropagateTouchEvents(false);
                                         lbBtn->addClickEventListener([levelId](cocos2d::Ref*) {
                                             AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
                                             if (auto* d = cocos2d::Director::getInstance(); d && d->getRunningScene()) {
