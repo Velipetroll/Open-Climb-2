@@ -30,6 +30,7 @@
 #include <unordered_map>
 
 #include <ui/UIHelper.h>
+#include <ui/UIImageView.h>
 #include <ui/UIListView.h>
 #include <ui/UIText.h>
 
@@ -423,8 +424,41 @@ void cupUnlockedPopupOnDoneTouch(CupUnlockedPopup* self, cocos2d::Ref* sender, c
 // ----------------------------------------------------------------------------
 // CupsTab
 // ----------------------------------------------------------------------------
+namespace {
+
+void loadLeagueIconSafeNode(cocos2d::Node* node, const LeagueDefinition* league) {
+    auto* img = dynamic_cast<cocos2d::ui::ImageView*>(node);
+    if (!img || !league || league->icon.empty()) {
+        return;
+    }
+    auto* sfc = cocos2d::SpriteFrameCache::getInstance();
+    auto* fu  = cocos2d::FileUtils::getInstance();
+    const std::string& raw = league->icon;
+    constexpr const char* kPrefix = "ui/cocosstudio/";
+    if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
+    } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
+        img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
+    } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
+        img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
+    } else if (fu && fu->isFileExist(raw)) {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+    } else {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+    }
+}
+
+void stopCupsTabProgressSound(CupsTab* self) {
+    if (self && self->m_progressSoundId >= 0) {
+        AudioManager::getInstance().stopEffect(static_cast<uint32_t>(self->m_progressSoundId));
+        self->m_progressSoundId = -1;
+    }
+}
+
+} // namespace
+
 void cupsTabOnBarTimelineFinished(CupsTab* self) {
-    (void)self;
+    stopCupsTabProgressSound(self);
 }
 
 void cupsTabOnEventUnlockAnim(CupsTab* self, CupGridItem* item, int32_t idx) {
@@ -493,24 +527,145 @@ void cupsTabOnOfflineBlockerFadedIn(CupsTab* self, cocos2d::Node* blocker) {
 }
 
 void cupsTabOnProgressDownTick(CupsTab* self, LeagueDefinition* oldLeague, LeagueDefinition* nextLeague, cocos2d::Node* oldIcon, cocos2d::Node* blocker, float dt) {
-    (void)self;
-    (void)oldLeague;
     (void)nextLeague;
-    (void)oldIcon;
-    (void)blocker;
-    (void)dt;
+    if (!self) {
+        return;
+    }
+
+    if (self->m_isAnimatingProgress != 3) {
+        const float targetRank = PlayerInfo::getInstance().getWcRank();
+        if (self->m_currentPoints > targetRank) {
+            self->m_currentPoints -= dt * 0.4f;
+        } else {
+            self->m_currentPoints = targetRank;
+            self->m_isAnimatingProgress = 0;
+            if (blocker) {
+                blocker->setVisible(false);
+            }
+            if (self->m_leagueSummary) {
+                self->m_leagueSummary->runAction(
+                    cocos2d::EaseBounceOut::create(cocos2d::ScaleTo::create(0.3f, 1.0f)));
+            }
+            stopCupsTabProgressSound(self);
+            self->unschedule("progress");
+        }
+        if (self->m_currentPoints < targetRank) {
+            self->m_currentPoints = targetRank;
+        }
+    }
+
+    if (oldLeague != nullptr) {
+        const float oldMin = static_cast<float>(oldLeague->minRank);
+        if (self->m_currentPoints <= oldMin + 0.1f && self->m_isAnimatingProgress == 1) {
+            self->m_isAnimatingProgress = 2;
+        } else if (self->m_currentPoints <= oldMin && self->m_isAnimatingProgress == 2) {
+            self->m_isAnimatingProgress = 3;
+            stopCupsTabProgressSound(self);
+            detail::soundManagerPlayEffect("league-down", false, 1.0f, 1.0f);
+
+            auto finishDown = [self, oldIcon]() {
+                if (auto* curLg = GameData::getInstance().getLeagueByRank(
+                        static_cast<int32_t>(self->m_currentPoints))) {
+                    loadLeagueIconSafeNode(oldIcon, curLg);
+                    if (auto* titleLbl = dynamic_cast<cocos2d::ui::Text*>(
+                            detail::findChildNode(self->m_leagueSummary, "leagueTitle"))) {
+                        titleLbl->setString(curLg->getLocalizedTitle());
+                    }
+                }
+                self->m_isAnimatingProgress = 4;
+            };
+
+            if (oldIcon) {
+                auto* s1 = cocos2d::ScaleBy::create(0.2f, 1.1f);
+                auto* s2 = cocos2d::ScaleBy::create(0.2f, 1.0f / 1.1f);
+                auto* rep = cocos2d::Repeat::create(cocos2d::Sequence::createWithTwoActions(s1, s2), 3);
+                auto* seq = cocos2d::Sequence::create(rep, cocos2d::CallFunc::create(finishDown), nullptr);
+                oldIcon->runAction(seq);
+            } else {
+                finishDown();
+            }
+        }
+    }
+
+    self->refreshProgressBar(self->m_currentPoints);
 }
 
 void cupsTabOnProgressUpTick(CupsTab* self, LeagueDefinition* oldLeague, LeagueDefinition* nextLeague, cocos2d::Node* oldIcon, cocos2d::Node* newIcon, cocos2d::Node* blocker, cocos2d::Node* pivot, float step, float dt) {
-    (void)self;
     (void)oldLeague;
-    (void)nextLeague;
     (void)oldIcon;
-    (void)newIcon;
-    (void)blocker;
-    (void)pivot;
-    (void)step;
-    (void)dt;
+    if (!self) {
+        return;
+    }
+
+    float curStep = (self->m_isAnimatingProgress == 4) ? 0.5f : step;
+    if (curStep < 0.01f) {
+        curStep = 0.01f;
+    }
+
+    if (self->m_isAnimatingProgress != 3) {
+        const float targetRank = PlayerInfo::getInstance().getWcRank();
+        if (self->m_currentPoints < targetRank) {
+            self->m_currentPoints += curStep * dt;
+        } else {
+            self->m_currentPoints = targetRank;
+            self->m_isAnimatingProgress = 0;
+            if (blocker) {
+                blocker->setVisible(false);
+            }
+            if (self->m_leagueSummary) {
+                self->m_leagueSummary->runAction(
+                    cocos2d::EaseBounceOut::create(cocos2d::ScaleTo::create(0.3f, 1.0f)));
+            }
+            if (pivot) {
+                pivot->setVisible(false);
+            }
+            stopCupsTabProgressSound(self);
+            self->unschedule("progress");
+        }
+        if (self->m_currentPoints > targetRank) {
+            self->m_currentPoints = targetRank;
+        }
+    }
+
+    if (nextLeague != nullptr) {
+        const float nextMin = static_cast<float>(nextLeague->minRank);
+        if (self->m_currentPoints >= nextMin - 0.1f && self->m_isAnimatingProgress == 1) {
+            self->m_isAnimatingProgress = 2;
+        } else if (self->m_currentPoints >= nextMin && self->m_isAnimatingProgress == 2) {
+            self->m_isAnimatingProgress = 3;
+            if (pivot) {
+                pivot->setVisible(false);
+            }
+            loadLeagueIconSafeNode(newIcon, nextLeague);
+            detail::soundManagerPlayEffect("league-up", false, 1.0f, 1.0f);
+
+            auto finishLeagueUp = [self, nextLeague]() {
+                if (auto* curLg = GameData::getInstance().getLeagueByRank(
+                        static_cast<int32_t>(self->m_currentPoints))) {
+                    if (auto* titleLbl = dynamic_cast<cocos2d::ui::Text*>(
+                            detail::findChildNode(self->m_leagueSummary, "leagueTitle"))) {
+                        titleLbl->setString(curLg->getLocalizedTitle());
+                    }
+                }
+                self->m_isAnimatingProgress = 4;
+                const int32_t lgIdx = GameData::getInstance().getLeagueIndex(nextLeague);
+                if (lgIdx > 0) {
+                    PlayerInfo::getInstance().unlockAchievement(lgIdx + 12);
+                }
+            };
+
+            auto* tl = cocos2d::CSLoader::createTimeline("LeagueSummaryItem.csb");
+            if (tl && self->m_leagueSummary) {
+                tl->play("leagueUp", false);
+                tl->setLastFrameCallFunc(finishLeagueUp);
+                self->m_leagueSummary->runAction(tl);
+            } else {
+                finishLeagueUp();
+            }
+        }
+    }
+
+    self->refreshProgressBar(self->m_currentPoints);
 }
 
 void cupsTabOnSuperCupClicked(CupsTab* self, CupGridItem* item) {

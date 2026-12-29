@@ -33,6 +33,7 @@
 #include <base/CCTouch.h>
 #include <base/CCUserDefault.h>
 #include <renderer/CCGLProgramState.h>
+#include <ui/UIImageView.h>
 #include <ui/UIListView.h>
 #include <ui/UIScrollView.h>
 #include <ui/UIText.h>
@@ -1037,17 +1038,75 @@ void raceResultsOnTutorialRetryClicked(RaceResultsScreen* self, cocos2d::Ref* /*
 
 void resultCardOnDivisionStatusReceived(ResultCard* /*self*/, std::shared_ptr<::DivisionStatus> /*status*/) {}
 
-void resultCardOnRankProgressTick(ResultCard* /*self*/, cocos2d::Node* /*progBar*/, cocos2d::Node* /*card*/, bool /*positiveDelta*/, float /*dt*/) {}
+void resultCardOnRankProgressTick(ResultCard* self, cocos2d::Node* progBar, cocos2d::Node* card, bool positiveDelta, float dt) {
+    if (!self) {
+        return;
+    }
+    const float prevRank = self->m_rankProgressStart;
+    const float target = PlayerInfo::getInstance().getWcRank();
+    if (positiveDelta) {
+        if (self->m_rankProgressStart < target) {
+            self->m_rankProgressStart += dt * 0.5f;
+        }
+        if (self->m_rankProgressStart >= target) {
+            self->m_rankProgressStart = target;
+            self->unschedule("progress");
+        }
+    } else {
+        if (self->m_rankProgressStart > target) {
+            self->m_rankProgressStart -= dt * 0.5f;
+        }
+        if (self->m_rankProgressStart <= target) {
+            self->m_rankProgressStart = target;
+            self->unschedule("progress");
+        }
+    }
+
+    resultCardSetRankProgressUniform(progBar, self->m_rankProgressUniform, self->m_rankProgressStart);
+
+    auto& gd = GameData::getInstance();
+    LeagueDefinition* prevLeague = gd.getLeagueByRank(static_cast<int32_t>(prevRank));
+    LeagueDefinition* curLeague  = gd.getLeagueByRank(static_cast<int32_t>(self->m_rankProgressStart));
+    if (curLeague != nullptr && curLeague != prevLeague && card != nullptr) {
+        if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(utilsFindChildByName(card, "leagueIcon"))) {
+            const std::string& raw = curLeague->icon;
+            auto* sfc = cocos2d::SpriteFrameCache::getInstance();
+            auto* fu  = cocos2d::FileUtils::getInstance();
+            constexpr const char* kPrefix = "ui/cocosstudio/";
+            if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
+                img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
+            } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
+                img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
+            } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
+                img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
+            } else if (fu && fu->isFileExist(raw)) {
+                img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+            } else {
+                img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+            }
+        }
+    }
+}
 
 void resultCardOnShareClicked(ResultCard* /*self*/, cocos2d::Ref* /*sender*/) {}
 
 void resultCardSetRankProgressUniform(cocos2d::Node* progBar, GLint uniformLoc, float value) {
-    if (!progBar) {
+    if (!progBar || uniformLoc < 0) {
         return;
     }
-    auto* state = progBar->getGLProgramState();
-    if (state) {
-        state->setUniformFloat(uniformLoc, value);
+    const float uVal = detail::cupsTabRankToProgress(value);
+    if (auto* state = progBar->getGLProgramState()) {
+        state->setUniformFloat(uniformLoc, uVal);
+    }
+    if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(progBar)) {
+        if (auto* vr = img->getVirtualRenderer()) {
+            if (auto* prog = progBar->getGLProgram()) {
+                vr->setGLProgram(prog);
+            }
+            if (auto* vrState = vr->getGLProgramState()) {
+                vrState->setUniformFloat(uniformLoc, uVal);
+            }
+        }
     }
 }
 

@@ -10,6 +10,59 @@
 
 namespace hcr2 {
 
+namespace {
+
+void loadLeagueIconSafe(cocos2d::ui::ImageView* img, const LeagueDefinition* league) {
+    if (!img || !league || league->icon.empty()) {
+        return;
+    }
+    auto* sfc = cocos2d::SpriteFrameCache::getInstance();
+    auto* fu  = cocos2d::FileUtils::getInstance();
+    const std::string& raw = league->icon;
+    constexpr const char* kPrefix = "ui/cocosstudio/";
+    if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
+    } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
+        img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
+    } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
+        img->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
+    } else if (fu && fu->isFileExist(raw)) {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+    } else {
+        img->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
+    }
+}
+
+void applyProgressProgram(cocos2d::Node* node, cocos2d::GLProgram* prog) {
+    if (!node || !prog) {
+        return;
+    }
+    node->setGLProgram(prog);
+    if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(node)) {
+        if (auto* vr = img->getVirtualRenderer()) {
+            vr->setGLProgram(prog);
+        }
+    }
+}
+
+void applyProgressUniform(cocos2d::Node* node, GLint loc, float val) {
+    if (!node || loc < 0) {
+        return;
+    }
+    if (auto* glState = node->getGLProgramState()) {
+        glState->setUniformFloat(loc, val);
+    }
+    if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(node)) {
+        if (auto* vr = img->getVirtualRenderer()) {
+            if (auto* vrState = vr->getGLProgramState()) {
+                vrState->setUniformFloat(loc, val);
+            }
+        }
+    }
+}
+
+} // namespace
+
 // CupsTab::create(MainMenuSelectLevel*)
 CupsTab* CupsTab::create(MainMenuSelectLevel* parent) {
     auto* obj = new (std::nothrow) CupsTab();
@@ -50,15 +103,17 @@ void CupsTab::refreshProgressBar(float /*dt*/) {
     constexpr double kPi    = 3.141592653589793;
     const float angleRad = static_cast<float>(static_cast<double>(prog) * kTwoPi - kPi);
 
-    if (auto* pivot = detail::findChildNode(this->getParent(), "particlePivot")) {
+    auto* pivot = detail::findChildNode(m_leagueSummary, "particlePivot");
+    if (!pivot) {
+        pivot = detail::findChildNode(this->getParent(), "particlePivot");
+    }
+    if (pivot) {
         const float rotDeg = (180.0f + angleRad * 57.29578f) - 5.0f;
         pivot->setRotation(rotDeg);
     }
 
     if (m_progressBar) {
-        if (auto* glState = m_progressBar->getGLProgramState()) {
-            glState->setUniformFloat(m_uProgressLoc, detail::cupsTabRankToProgress(m_currentPoints));
-        }
+        applyProgressUniform(m_progressBar, m_uProgressLoc, prog);
     }
 }
 
@@ -81,7 +136,7 @@ void CupsTab::animateWCProgress(std::shared_ptr<::RaceEventStatus> status) {
     const float curPtsF = PlayerInfo::getInstance().getWcRank();
     float deltaPts = curPtsF - oldPtsF;
 
-    m_isAnimatingProgress = true;
+    m_isAnimatingProgress = 1;
 
     if (m_leagueSummary) {
         auto* scaleTo = cocos2d::ScaleTo::create(0.3f, 1.2f);
@@ -94,7 +149,7 @@ void CupsTab::animateWCProgress(std::shared_ptr<::RaceEventStatus> status) {
 
     auto* oldIcon = dynamic_cast<cocos2d::ui::ImageView*>(detail::findChildNode(m_leagueSummary, "oldLeagueIcon"));
     if (oldIcon && oldLeague) {
-        oldIcon->loadTexture(oldLeague->icon, cocos2d::ui::Widget::TextureResType::LOCAL);
+        loadLeagueIconSafe(oldIcon, oldLeague);
         oldIcon->setVisible(true);
     }
 
@@ -106,10 +161,11 @@ void CupsTab::animateWCProgress(std::shared_ptr<::RaceEventStatus> status) {
         blocker->setLocalZOrder(100);
     }
 
-    m_progressBar = detail::findChildNode(this, "progressBar");
-    if (m_progressBar && m_progressProgram) {
-        m_progressBar->setGLProgram(m_progressProgram);
+    m_progressBar = detail::findChildNode(m_leagueSummary, "progressBar");
+    if (!m_progressBar) {
+        m_progressBar = detail::findChildNode(this, "progressBar");
     }
+    applyProgressProgram(m_progressBar, m_progressProgram);
 
     auto* pivot = detail::findChildNode(m_leagueSummary, "particlePivot");
 
@@ -192,23 +248,7 @@ void CupsTab::refreshLeagueSummary(std::shared_ptr<::RaceEventStatus> status) {
         }
 
         if (auto* oldIcon = dynamic_cast<cocos2d::ui::ImageView*>(detail::findChildNode(m_leagueSummary, "oldLeagueIcon"))) {
-            if (league && !league->icon.empty()) {
-                auto* sfc = cocos2d::SpriteFrameCache::getInstance();
-                auto* fu  = cocos2d::FileUtils::getInstance();
-                const std::string& raw = league->icon;
-                constexpr const char* kPrefix = "ui/cocosstudio/";
-                if (sfc && sfc->getSpriteFrameByName(raw) != nullptr) {
-                    oldIcon->loadTexture(raw, cocos2d::ui::Widget::TextureResType::PLIST);
-                } else if (raw.rfind(kPrefix, 0) == 0 && sfc && sfc->getSpriteFrameByName(raw.substr(15)) != nullptr) {
-                    oldIcon->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::PLIST);
-                } else if (raw.rfind(kPrefix, 0) == 0 && fu && fu->isFileExist(raw.substr(15))) {
-                    oldIcon->loadTexture(raw.substr(15), cocos2d::ui::Widget::TextureResType::LOCAL);
-                } else if (fu && fu->isFileExist(raw)) {
-                    oldIcon->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
-                } else {
-                    oldIcon->loadTexture(raw, cocos2d::ui::Widget::TextureResType::LOCAL);
-                }
-            }
+            loadLeagueIconSafe(oldIcon, league);
         }
 
         (void)gd.getNextLeague(ptsI);
@@ -222,10 +262,8 @@ void CupsTab::refreshLeagueSummary(std::shared_ptr<::RaceEventStatus> status) {
             m_progressBar = detail::findChildNode(this, "progressBar");
         }
         if (m_progressBar && m_progressProgram) {
-            m_progressBar->setGLProgram(m_progressProgram);
-            if (auto* glState = m_progressBar->getGLProgramState()) {
-                glState->setUniformFloat(m_uProgressLoc, detail::cupsTabRankToProgress(pts));
-            }
+            applyProgressProgram(m_progressBar, m_progressProgram);
+            applyProgressUniform(m_progressBar, m_uProgressLoc, detail::cupsTabRankToProgress(pts));
         }
     } else {
         animateWCProgress(status);
@@ -244,6 +282,10 @@ void CupsTab::refreshLeagueSummary(std::shared_ptr<::RaceEventStatus> status) {
 
 // CupsTab::~CupsTab()
 CupsTab::~CupsTab() {
+    if (m_progressSoundId >= 0) {
+        AudioManager::getInstance().stopEffect(static_cast<uint32_t>(m_progressSoundId));
+        m_progressSoundId = -1;
+    }
     m_cupItems.clear();
     for (auto*& d : m_disposables) {
         if (d != nullptr) {

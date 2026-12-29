@@ -2752,7 +2752,7 @@ const ::TournamentParticipant* raceEventManagerGetParticipant(
 }
 
 std::shared_ptr<::RaceEventStatus> raceEventManagerGetPendingStatus() {
-    return RaceEventManager::getInstance().getLatestResult();
+    return RaceEventManager::getInstance().handleLatestRaceEventResult();
 }
 
 int32_t raceEventManagerGetPlayerPosition(std::shared_ptr<::RaceEventStatus> eventStatus,

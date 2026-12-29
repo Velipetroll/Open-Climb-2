@@ -274,7 +274,7 @@ public:
     GLint                      m_uProgressLoc        = 0;
     cocos2d::Node*             m_progressBar         = nullptr;
     float                      m_currentPoints       = 0.0f;
-    bool                       m_isAnimatingProgress = false;
+    int32_t                    m_isAnimatingProgress = 0;
     cocos2d::Node*             m_rootNode            = nullptr;
     MainMenuSelectLevel*       m_parent              = nullptr;
     GridPageDelegate*          m_grid                = nullptr;
