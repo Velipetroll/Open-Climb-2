@@ -751,12 +751,10 @@ void flagSelectionOnFlagClicked(FlagSelection* self, const std::string& flagName
         PlayerInfo::getInstance().setPlayerFlag(flagName);
         PlayerInfo::getInstance().save();
         if (auto* host = overlayHostNode(self)) {
-            auto* prof = dynamic_cast<PlayerProfileScreen*>(host->getChildByName("PlayerProfile"));
-            if (!prof) {
-                prof = dynamic_cast<PlayerProfileScreen*>(host->getChildByName("player_profile_screen"));
-            }
-            if (prof) {
-                prof->flagChanged(flagName);
+            for (cocos2d::Node* child : host->getChildren()) {
+                if (auto* prof = dynamic_cast<PlayerProfileScreen*>(child)) {
+                    prof->flagChanged(flagName);
+                }
             }
         }
     }
@@ -1529,9 +1527,18 @@ void playerProfileScreenOnTextFieldEvent(PlayerProfileScreen* self, cocos2d::ui:
             event == cocos2d::ui::TextField::EventType::DELETE_BACKWARD) {
             self->m_cursorNode->setVisible(true);
             if (self->m_nameField != nullptr) {
-                if (auto* renderer = self->m_nameField->getVirtualRenderer()) {
-                    self->m_cursorNode->setPositionX(renderer->getContentSize().width);
+                float cursorX = 0.0f;
+                if (!self->m_nameField->getString().empty()) {
+                    if (auto* lbl = dynamic_cast<cocos2d::Label*>(self->m_nameField->getVirtualRenderer())) {
+                        for (int i = lbl->getStringLength() - 1; i >= 0; --i) {
+                            if (auto* spr = lbl->getLetter(i)) {
+                                cursorX = (spr->getPositionX() + spr->getContentSize().width * 0.5f) * lbl->getScaleX();
+                                break;
+                            }
+                        }
+                    }
                 }
+                self->m_cursorNode->setPositionX(cursorX);
             }
         } else if (event == cocos2d::ui::TextField::EventType::DETACH_WITH_IME) {
             self->m_cursorNode->setVisible(false);

@@ -439,6 +439,9 @@ bool PlayerProfileScreen::init(bool showStats) {
     if (m_nameField) {
         m_nameField->setString(pname);
         m_nameField->setMaxLengthEnabled(true);
+        if (m_nameField->getMaxLength() <= 0) {
+            m_nameField->setMaxLength(16);
+        }
     }
     if (m_cursorNode) {
         m_cursorNode->setVisible(false);

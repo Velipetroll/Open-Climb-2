@@ -172,6 +172,10 @@ void configureAssetPaths() {
     fu->setPopupNotify(false);
 
     const std::string cwd = fs::current_path().generic_string();
+    const std::string userDataDir = cwd + "/userdata/";
+    std::error_code ec;
+    fs::create_directories(userDataDir, ec);
+    fu->setWritablePath(userDataDir);
     std::vector<std::string> searchPaths = {
         cwd + "/assets/HD",
         cwd + "/assets/HD/ui/cocosstudio",
