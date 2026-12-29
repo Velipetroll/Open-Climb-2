@@ -249,12 +249,8 @@ void* createPropGroupFromJson(const Json::Value& g) {
                 ? p["zOrder"].asInt() : defaultZOrder;
             prop->anchorPoint = p.isMember("anchor")
                 ? readPropVec2(p["anchor"], defaultAnchor) : defaultAnchor;
-            if (p.isMember("alignToTerrain") && p["alignToTerrain"].isBool()) {
-                prop->alignToTerrain = p["alignToTerrain"].asBool();
-            } else if (p.isMember("rotate") && p["rotate"].isBool()) {
+            if (p.isMember("rotate") && p["rotate"].isBool()) {
                 prop->alignToTerrain = p["rotate"].asBool();
-            } else if (p.isMember("rotation") && p["rotation"].isBool()) {
-                prop->alignToTerrain = p["rotation"].asBool();
             }
             if (p.isMember("useMinHeight") && p["useMinHeight"].isBool()) {
                 prop->useMinHeight = p["useMinHeight"].asBool();
