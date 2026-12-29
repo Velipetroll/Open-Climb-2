@@ -1100,6 +1100,8 @@ public:
     }
 };
 
+void openLeaderboardPopupForLevel(cocos2d::Node* host, const std::string& levelId);
+
 CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* parent,
                                bool isSuperCup) {
     auto* item = new (std::nothrow) NativeCupGridItem();
@@ -1212,16 +1214,101 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                             int32_t stageNum = 1;
                             for (LevelDefinition* ldef : evDef->levels) {
                                 if (!ldef) continue;
-                                std::string trackTitle = !ldef->title.empty() ? ldef->title : ldef->id;
+                                const std::string levelId = ldef->getId(-1, GameMode::Default);
+                                std::string trackTitle = !ldef->title.empty() ? ldef->getLocalizedTitle() : ldef->id;
+
+                                std::shared_ptr<::Replay> bestReplay =
+                                    ReplayManager::getInstance().getPersonalBest(levelId);
+                                if (!bestReplay || bestReplay->finishingstatus() != 0 || bestReplay->time() <= 0.0f) {
+                                    bestReplay.reset();
+                                    const auto allPbs = ReplayManager::getInstance().getPersonalBestsForLevel(levelId);
+                                    for (const auto& r : allPbs) {
+                                        if (r && r->finishingstatus() == 0 && r->time() > 0.0f) {
+                                            if (!bestReplay || r->time() < bestReplay->time()) {
+                                                bestReplay = r;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                cocos2d::Node* itemNode = LocalizationManager::getInstance().localizeStudioFile("time_trial_list_item.csb");
+                                if (!itemNode) {
+                                    itemNode = cocos2d::CSLoader::createNode("time_trial_list_item.csb");
+                                }
+
                                 auto* row = cocos2d::ui::Layout::create();
                                 if (!row) continue;
-                                row->setContentSize(cocos2d::Size(lvW, 56.0f));
-                                const std::string line = std::to_string(stageNum++) + ".  " + trackTitle;
-                                if (auto* txt = cocos2d::ui::Text::create(line, "Font/AgencyFB-SuperBold.ttf", 28.0f)) {
-                                    txt->setPosition(cocos2d::Vec2(lvW * 0.5f, 28.0f));
-                                    txt->setTextColor(cocos2d::Color4B::WHITE);
-                                    txt->enableOutline(cocos2d::Color4B::BLACK, 2);
-                                    row->addChild(txt);
+
+                                if (itemNode != nullptr) {
+                                    cocos2d::Size itemSz = itemNode->getContentSize();
+                                    if (itemSz.width <= 10.0f || itemSz.height <= 10.0f) {
+                                        if (auto* bg = findChildNode(itemNode, "Image_10")) {
+                                            itemSz = bg->getContentSize();
+                                        } else if (auto* bg3 = findChildNode(itemNode, "Image_3")) {
+                                            itemSz = bg3->getContentSize();
+                                        } else if (auto* sbtn = findChildNode(itemNode, "startButton")) {
+                                            itemSz = sbtn->getContentSize();
+                                        }
+                                    }
+                                    const float itemH = (itemSz.height > 10.0f) ? itemSz.height : 130.0f;
+                                    row->setContentSize(cocos2d::Size(lvW, itemH));
+                                    itemNode->setPosition(cocos2d::Vec2(lvW * 0.5f, itemH * 0.5f));
+                                    row->addChild(itemNode);
+                                    cocos2d::ui::Helper::doLayout(itemNode);
+
+                                    if (auto* nameLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemNode, "trackName"))) {
+                                        nameLbl->setString(trackTitle);
+                                    }
+                                    if (!ldef->logo.empty()) {
+                                        loadUiTexture(findChildNode(itemNode, "levelIcon"), ldef->logo);
+                                    }
+                                    if (auto* statsLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemNode, "stats"))) {
+                                        if (bestReplay) {
+                                            statsLbl->setString(Utils::formatTime(bestReplay->time(), true));
+                                        } else {
+                                            statsLbl->setString("--.--s");
+                                        }
+                                    }
+                                    if (auto* ss = findChildNode(itemNode, "standingsSummary")) {
+                                        ss->setVisible(false);
+                                    }
+                                    if (auto* startBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(itemNode, "startButton"))) {
+                                        startBtn->addClickEventListener([ldef, levelId, wrapper](cocos2d::Ref*) {
+                                            if (!ldef) return;
+                                            AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
+                                            WorldDefinition* wdef = WorldManager::getInstance().getDefinition(ldef->worldId);
+                                            if (!wdef) {
+                                                wdef = WorldManager::getInstance().getDefinitionByLevelId(levelId);
+                                            }
+                                            std::shared_ptr<RaceInfo> ri(RaceInfo::createTimeTrial(wdef, ldef));
+                                            detail::playerInfoSetCurrentRace(ri);
+                                            if (wrapper) {
+                                                wrapper->removeFromParentAndCleanup(true);
+                                            }
+                                            TransitionManager::getInstance().pushScene(
+                                                []() { return detail::mainMenuSelectLevelCreateCupGarageScene(); },
+                                                TransitionType::Fade);
+                                        });
+                                    }
+                                    if (auto* lbBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(itemNode, "leaderboardButton"))) {
+                                        lbBtn->addClickEventListener([levelId](cocos2d::Ref*) {
+                                            AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
+                                            if (auto* d = cocos2d::Director::getInstance(); d && d->getRunningScene()) {
+                                                openLeaderboardPopupForLevel(d->getRunningScene(), levelId);
+                                            }
+                                        });
+                                    }
+                                    ++stageNum;
+                                } else {
+                                    row->setContentSize(cocos2d::Size(lvW, 56.0f));
+                                    const std::string timeStr = bestReplay ? Utils::formatTime(bestReplay->time(), true) : "--.--s";
+                                    const std::string line = std::to_string(stageNum++) + ".  " + trackTitle + "  -  " + timeStr;
+                                    if (auto* txt = cocos2d::ui::Text::create(line, "Font/AgencyFB-SuperBold.ttf", 28.0f)) {
+                                        txt->setPosition(cocos2d::Vec2(lvW * 0.5f, 28.0f));
+                                        txt->setTextColor(cocos2d::Color4B::WHITE);
+                                        txt->enableOutline(cocos2d::Color4B::BLACK, 2);
+                                        row->addChild(txt);
+                                    }
                                 }
                                 lv->pushBackCustomItem(row);
                             }

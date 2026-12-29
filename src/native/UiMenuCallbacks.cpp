@@ -128,14 +128,47 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
         const std::string playerFlag = PlayerInfo::getInstance().getPlayerFlag();
         setFlagImageOnNode(findChildNode(root, "flag"), playerFlag);
 
-        // Collect all Adventure distance maps so prevTrack / nextTrack can cycle through them.
+        // Collect tracks: if initialLevelId matches a Cup track, show all tracks of that Cup (Time Trial);
+        // otherwise collect all Adventure distance maps.
         struct TrackEntry {
             std::string levelId;
             std::string displayName;
+            bool isTimeTrial = false;
         };
         auto tracks = std::make_shared<std::vector<TrackEntry>>();
         int32_t startIdx = 0;
-        {
+        bool matchedCup = false;
+        if (!initialLevelId.empty()) {
+            auto& rem = RaceEventManager::getInstance();
+            for (RaceEventDefinition* ev : rem.getAllEvents()) {
+                if (!ev) continue;
+                int32_t foundIdx = -1;
+                for (size_t i = 0; i < ev->levels.size(); ++i) {
+                    LevelDefinition* ldef = ev->levels[i];
+                    if (!ldef) continue;
+                    const std::string defId = ldef->getId(-1, GameMode::Default);
+                    if (defId == initialLevelId || ldef->id == initialLevelId) {
+                        foundIdx = static_cast<int32_t>(i);
+                        break;
+                    }
+                }
+                if (foundIdx >= 0) {
+                    matchedCup = true;
+                    for (size_t i = 0; i < ev->levels.size(); ++i) {
+                        LevelDefinition* ldef = ev->levels[i];
+                        if (!ldef) continue;
+                        if (static_cast<int32_t>(i) == foundIdx) {
+                            startIdx = static_cast<int32_t>(tracks->size());
+                        }
+                        const std::string defId = ldef->getId(-1, GameMode::Default);
+                        std::string title = !ldef->title.empty() ? ldef->getLocalizedTitle() : ldef->id;
+                        tracks->push_back(TrackEntry{defId, title, true});
+                    }
+                    break;
+                }
+            }
+        }
+        if (!matchedCup) {
             auto& wm = WorldManager::getInstance();
             for (WorldDefinition* wd : wm.definitions) {
                 if (!wd) continue;
@@ -147,7 +180,7 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
                     startIdx = static_cast<int32_t>(tracks->size());
                 }
                 std::string title = !wd->name.empty() ? wd->name : ldef->id;
-                tracks->push_back(TrackEntry{ldef->id, title});
+                tracks->push_back(TrackEntry{ldef->id, title, false});
             }
         }
 
@@ -180,19 +213,45 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
             struct ScoreRow {
                 std::string vehicleName;
                 int32_t meters = 0;
+                float timeSec = 0.0f;
+                std::string resultText;
             };
             std::vector<ScoreRow> rows;
-            for (VehicleDefinition* vdef : vm.definitionsVec) {
-                if (!vdef) continue;
-                const float best = pi.getDistanceHighscore(tr.levelId, vdef->id);
-                const int32_t m = static_cast<int32_t>(best);
-                if (m > 0) {
-                    rows.push_back(ScoreRow{!vdef->name.empty() ? vdef->name : vdef->id, m});
+            if (tr.isTimeTrial) {
+                auto& rm = ReplayManager::getInstance();
+                for (VehicleDefinition* vdef : vm.definitionsVec) {
+                    if (!vdef) continue;
+                    auto pb = rm.getPersonalBestWithVehicle(tr.levelId, vdef->id);
+                    if (pb && pb->finishingstatus() == 0 && pb->time() > 0.0f) {
+                        rows.push_back(ScoreRow{
+                            !vdef->name.empty() ? vdef->name : vdef->id,
+                            0,
+                            pb->time(),
+                            Utils::formatTime(pb->time(), true),
+                        });
+                    }
                 }
+                std::sort(rows.begin(), rows.end(), [](const ScoreRow& a, const ScoreRow& b) {
+                    return a.timeSec < b.timeSec;
+                });
+            } else {
+                for (VehicleDefinition* vdef : vm.definitionsVec) {
+                    if (!vdef) continue;
+                    const float best = pi.getDistanceHighscore(tr.levelId, vdef->id);
+                    const int32_t m = static_cast<int32_t>(best);
+                    if (m > 0) {
+                        rows.push_back(ScoreRow{
+                            !vdef->name.empty() ? vdef->name : vdef->id,
+                            m,
+                            0.0f,
+                            std::to_string(m) + "m",
+                        });
+                    }
+                }
+                std::sort(rows.begin(), rows.end(), [](const ScoreRow& a, const ScoreRow& b) {
+                    return a.meters > b.meters;
+                });
             }
-            std::sort(rows.begin(), rows.end(), [](const ScoreRow& a, const ScoreRow& b) {
-                return a.meters > b.meters;
-            });
 
             if (emptyLbl) {
                 emptyLbl->setVisible(rows.empty());
@@ -225,13 +284,13 @@ inline void openLeaderboardPopup(cocos2d::Node* host, const std::string& initial
                         vehLbl->setString(r.vehicleName);
                     }
                     if (auto* resLbl = dynamic_cast<cocos2d::ui::Text*>(findChildNode(itemCsb, "result"))) {
-                        resLbl->setString(std::to_string(r.meters) + "m");
+                        resLbl->setString(r.resultText);
                     }
                     setFlagImageOnNode(findChildNode(itemCsb, "flag"), playerFlag);
                 } else {
                     itemLayout->setContentSize(cocos2d::Size(lvW, 48.0f));
                     const std::string line = std::to_string(rank) + ".  " + playerName + " (" + r.vehicleName + ")  -  " +
-                                             std::to_string(r.meters) + "m";
+                                             r.resultText;
                     if (auto* txt = cocos2d::ui::Text::create(line, "Font/AgencyFB-SuperBold.ttf", 26.0f)) {
                         txt->setPosition(cocos2d::Vec2(lvW * 0.5f, 24.0f));
                         txt->setTextColor(cocos2d::Color4B::WHITE);
