@@ -982,14 +982,13 @@ void raceResultsOnTutorialCompleteClicked(RaceResultsScreen* self, cocos2d::Node
     if (tutorialNode) {
         tutorialNode->setVisible(false);
     }
-    cocos2d::UserDefault::getInstance()->setBoolForKey("welcomeNewPlayerDone", true);
-    cocos2d::UserDefault::getInstance()->flush();
-    PlayerInfo::getInstance().save();
-
     if (self != nullptr && self->getParent() != nullptr) {
         if (auto* prof = PlayerProfileScreen::create(false)) {
             self->getParent()->addChild(prof, 11);
             detail::playerProfileScreenSetOnClose(prof, [self]() {
+                cocos2d::UserDefault::getInstance()->setBoolForKey("welcomeNewPlayerDone", true);
+                cocos2d::UserDefault::getInstance()->flush();
+                PlayerInfo::getInstance().save();
                 if (self != nullptr) {
                     self->popupClosed();
                     self->captureCompleted();
@@ -999,6 +998,9 @@ void raceResultsOnTutorialCompleteClicked(RaceResultsScreen* self, cocos2d::Node
             return;
         }
     }
+    cocos2d::UserDefault::getInstance()->setBoolForKey("welcomeNewPlayerDone", true);
+    cocos2d::UserDefault::getInstance()->flush();
+    PlayerInfo::getInstance().save();
     transitionToMainMenu();
 }
 

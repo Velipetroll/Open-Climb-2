@@ -1048,7 +1048,11 @@ void PlayerInfo::vehiclePurchased(const std::string& vehicleId) {
 
 ::DriverCustomization* PlayerInfo::getDriverCustomization() {
     if (!m_gameStatus) return nullptr;
-    return m_gameStatus->mutable_driver();
+    auto* dc = m_gameStatus->mutable_driver();
+    if (dc->head().empty()) dc->set_head("default");
+    if (dc->body().empty()) dc->set_body("default");
+    if (dc->legs().empty()) dc->set_legs("default");
+    return dc;
 }
 
 std::map<std::string, std::string> PlayerInfo::getDriverSprites() {
@@ -1321,11 +1325,17 @@ void PlayerInfo::init() {
         m_gameStatus->set_playerxp(0);
         m_gameStatus->set_coins(1);
         m_gameStatus->set_diamonds(Economy::getInstance().initialGemAmount + 1);
+        setDefaultDriver();
         setWcRank(0.0f);
         resetFreeUpgrade();
         if (!m_readOnly) {
             save();
         }
+    } else if (!m_gameStatus->has_driver() ||
+               m_gameStatus->driver().head().empty() ||
+               m_gameStatus->driver().body().empty() ||
+               m_gameStatus->driver().legs().empty()) {
+        setDefaultDriver();
     }
 
     // Ensure starter vehicle (VehicleManager first vehicle) is owned

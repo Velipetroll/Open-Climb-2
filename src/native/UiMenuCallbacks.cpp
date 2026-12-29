@@ -1519,11 +1519,37 @@ void playerProfileScreenOnPrivacyTouch(cocos2d::Ref* sender, cocos2d::ui::Widget
 }
 
 void playerProfileScreenOnTextFieldEvent(PlayerProfileScreen* self, cocos2d::ui::Widget* closerBtn, cocos2d::ui::Widget* okBtn, cocos2d::Ref* sender, cocos2d::ui::TextField::EventType event) {
-    (void)self;
-    (void)closerBtn;
-    (void)okBtn;
     (void)sender;
-    (void)event;
+    if (self == nullptr) {
+        return;
+    }
+    if (self->m_cursorNode != nullptr) {
+        if (event == cocos2d::ui::TextField::EventType::ATTACH_WITH_IME ||
+            event == cocos2d::ui::TextField::EventType::INSERT_TEXT ||
+            event == cocos2d::ui::TextField::EventType::DELETE_BACKWARD) {
+            self->m_cursorNode->setVisible(true);
+            if (self->m_nameField != nullptr) {
+                if (auto* renderer = self->m_nameField->getVirtualRenderer()) {
+                    self->m_cursorNode->setPositionX(renderer->getContentSize().width);
+                }
+            }
+        } else if (event == cocos2d::ui::TextField::EventType::DETACH_WITH_IME) {
+            self->m_cursorNode->setVisible(false);
+        }
+    }
+    const bool hasName = (self->m_nameField != nullptr) && !self->m_nameField->getString().empty();
+    if (!self->m_showStats) {
+        if (closerBtn != nullptr) {
+            closerBtn->setTouchEnabled(hasName);
+        }
+        if (okBtn != nullptr) {
+            okBtn->setTouchEnabled(hasName);
+            if (auto* okBtnUi = dynamic_cast<cocos2d::ui::Button*>(okBtn)) {
+                okBtnUi->setBright(hasName);
+            }
+        }
+    }
+    self->updateButtonText();
 }
 
 void playerProfileScreenOnTosTouch(cocos2d::Ref* sender, cocos2d::ui::Widget::TouchEventType type) {
