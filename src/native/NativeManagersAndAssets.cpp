@@ -1294,6 +1294,7 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                         statsNode->setLocalZOrder(10);
                                     }
                                     if (auto* lbNode = findChildNode(itemNode, "leaderboardButton")) {
+                                        lbNode->setVisible(true);
                                         if (auto* lbW = dynamic_cast<cocos2d::ui::Widget*>(lbNode)) {
                                             lbW->setEnabled(true);
                                             lbW->setBright(true);
