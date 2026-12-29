@@ -1314,16 +1314,12 @@ void GameUiLayer::update(float dt) {
         PlayerCar* c = detail::gameContentLayerGetPlayerCar(m_gameContentLayer);
         float rpm = c ? c->getEngineRpm() : 0.0f;
         if (!std::isfinite(rpm)) rpm = 0.0f;
-        if (rpm < 0.0f) rpm = 0.0f;
-        if (rpm > 1.0f) rpm = 1.0f;
         m_rpmHand->setRotation(-180.0f + rpm * 180.0f);
     }
     if (m_boostHand != nullptr) {
         PlayerCar* c = detail::gameContentLayerGetPlayerCar(m_gameContentLayer);
         float boost = c ? c->getTurboPressure() : 0.0f;
         if (!std::isfinite(boost)) boost = 0.0f;
-        if (boost < 0.0f) boost = 0.0f;
-        if (boost > 1.0f) boost = 1.0f;
         m_boostHand->setRotation(-180.0f + boost * 180.0f);
     }
     if (m_fuelHand != nullptr) {
