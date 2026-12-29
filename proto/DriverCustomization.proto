@@ -1,0 +1,9 @@
+// Auto-extracted from references/libcocos2dcpp.so (DriverCustomization.proto)
+syntax = "proto2";
+
+message DriverCustomization {
+  required string head = 1;
+  required string body = 2;
+  required string legs = 3;
+  optional string hat = 4;
+}

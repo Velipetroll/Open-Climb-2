@@ -1,0 +1,8 @@
+// Auto-extracted from references/libcocos2dcpp.so (Achievement.proto)
+syntax = "proto2";
+
+message Achievement {
+  required int32 id = 1;
+  required bool unlocked = 2;
+  optional int32 steps = 3;
+}

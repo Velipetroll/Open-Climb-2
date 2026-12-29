@@ -1,0 +1,382 @@
+// Auto-extracted from references/libcocos2dcpp.so (hcr2_messages.proto)
+syntax = "proto2";
+
+import "DriverCustomization.proto";
+import "Unlock.proto";
+import "Achievement.proto";
+
+message FSMessage {
+  optional int32 MessageType = 1 [default = 0];
+  optional int32 ResponseCode = 2 [default = 0];
+  optional int32 MessageNumber = 3 [default = 0];
+  optional int64 Session = 4 [default = 0];
+  repeated int32 Version = 5;
+  optional string PlayerId = 6;
+  optional string Platform = 7;
+  optional string TournamentId = 8;
+  optional string Key = 10;
+  optional Replay Replay = 9;
+  repeated LeaderboardItemData LeaderboardItems = 11;
+  optional float ReferenceTime = 12;
+  repeated Replay Replays = 13;
+  optional TournamentStatus TournamentStatus = 14;
+  optional string SessionId = 15;
+  optional TournamentParticipant participantInfo = 16;
+  optional string LevelId = 17;
+  optional int32 LadderPoints = 18;
+  optional GameParameters GameParameters = 19;
+  repeated TournamentStatus AvailableTournaments = 20;
+  repeated float ReferenceTimes = 21;
+  optional float PValue = 22;
+  optional int32 DivisionNumber = 23;
+  optional DivisionStatus DivisionStatus = 24;
+  repeated string ReplayIds = 25;
+  optional float ReferenceDistance = 26;
+  repeated float ReferenceDistances = 27;
+  optional string LeaderboardFilter = 28;
+  optional string flag = 29;
+  optional int32 pageOffset = 30;
+  optional Leaderboard Leaderboard = 31;
+  optional string VehicleId = 32;
+  optional WCRace WCRace = 33;
+  optional LeaderboardStandings LeaderboardStandings = 34;
+  repeated string PlayerIds = 35;
+  optional int32 ProtocolVersion = 36;
+  optional string ParameterSetId = 37;
+  repeated string SessionIds = 38;
+  optional string ChallengeId = 39;
+  optional Challenge Challenge = 40;
+  repeated string ChallengeIds = 41;
+  repeated Challenge Challenges = 42;
+  repeated Cup Cups = 43;
+  optional string CupId = 44;
+  optional GameStatus GameStatus = 50;
+}
+
+message Vector2 {
+  required float x = 1;
+  required float y = 2;
+}
+
+message BodyTransform {
+  required string bodyId = 1;
+  required Vector2 position = 2;
+  required float angle = 3;
+}
+
+message VehicleTransform {
+  repeated BodyTransform bodyTransforms = 1;
+}
+
+message ReplayFrame {
+  required float timeStamp = 1;
+  optional VehicleTransform transform = 2;
+}
+
+message FrameData {
+  repeated ReplayFrame frames = 1;
+}
+
+message VehicleCustomization {
+  required string id = 1;
+  required string value = 2;
+}
+
+message Replay {
+  required string playerId = 1;
+  required bool available = 2;
+  required string vehicle = 3;
+  required string levelId = 4;
+  repeated ReplayFrame frames = 5;
+  required float time = 6;
+  optional float distance = 7;
+  optional int32 finishingStatus = 8;
+  optional string playerName = 9;
+  optional string sessionId = 10;
+  repeated VehicleCustomization customizations = 11;
+  optional DriverCustomization driver = 12;
+  optional float PValue = 13;
+  optional string flag = 14;
+  optional float playbackScale = 15;
+  optional float WCRank = 16;
+  repeated float skill2 = 17;
+  optional int32 finishPosition = 18;
+  optional FrameData frameData = 19;
+  optional bytes byteFrameData = 20;
+  optional int32 captureTimeStamp = 21;
+  optional bytes zippedFrameData = 22;
+  optional int32 levelType = 23;
+}
+
+message WCRace {
+  repeated Replay Replays = 13;
+  repeated float RaceFinishWCRanks = 33;
+}
+
+message Leaderboard {
+  optional int32 pageStartPosition = 1;
+  repeated LeaderboardItemData leaderboard = 2;
+  optional string leaderboardFilter = 3;
+  optional string levelId = 4;
+  optional int32 pageOffset = 5;
+  optional float referenceValue = 6;
+}
+
+message LeaderboardItemData {
+  optional string playerId = 1;
+  optional string playerName = 2;
+  optional float time = 3;
+  optional float distance = 4;
+  optional int32 points = 5;
+  optional string levelId = 6;
+  optional string sessionId = 7;
+  optional int32 finishingStatus = 8;
+  optional string replayId = 9;
+  optional string flag = 10;
+  optional string vehicleId = 11;
+  optional int32 retryCount = 12;
+}
+
+message GameStatus {
+  required string playerId = 1;
+  required string playerName = 2;
+  optional string flag = 3;
+  optional int32 coins = 4;
+  optional int32 totalCoinsEarned = 5;
+  optional int32 totalNeckFlips = 6;
+  optional int32 totalBackFlips = 7;
+  optional int32 totalFlips = 8;
+  optional int32 totalFuelCanistersCollected = 9;
+  optional int32 totalCoinsCollected = 10;
+  optional float totalDistance = 11;
+  optional float totalPlayTime = 12;
+  optional float lastRaceTimestamp = 14;
+  repeated MissionStatus completedMissions = 15;
+  repeated MissionStatusMap activeLevelMissions = 16;
+  repeated QualifyTime qualifyBests = 17;
+  repeated VehicleStatus vehicleStatus = 18;
+  optional int32 totalChampionshipPoints = 19;
+  optional int32 currentDailyBestPoints = 20;
+  repeated RacePoints dailyBestPoints = 21;
+  repeated LeaderboardItemData tournamentRaceBests = 22;
+  repeated TournamentPlayerStatus activeTournaments = 23;
+  optional int32 diamonds = 24;
+  optional int32 ladderPoints = 25;
+  optional int32 playerXp = 26;
+  optional int32 dailyMissionsFilledTimeStamp = 27;
+  optional int32 dailyMissionChangesFilledTimeStamp = 28;
+  optional int32 availableDailyMissionChanges = 29;
+  repeated MissionStatus completedDailyMissions = 30;
+  repeated MissionStatus activeDailyMissions = 31;
+  optional DriverCustomization driver = 32;
+  repeated StringIntMap levelStars = 34;
+  repeated Unlock unlocks = 35;
+  optional int32 chips = 36;
+  optional int32 totalAirtime = 37;
+  optional int32 totalWheelieTime = 38;
+  optional int32 totalRacesFinished = 39;
+  repeated StringIntMap myDivisions = 40;
+  optional int32 selectedLevel = 41 [default = 0];
+  optional float WCRank = 42;
+  repeated string ownedWorlds = 43;
+  optional int32 AllowedLevelTier = 44;
+  optional int32 totalDistanceStarts = 45;
+  optional int32 totalRaceStarts = 46;
+  optional int32 totalRaceVictories = 47;
+  optional RewardManagerStatus rewardManagerStatus = 48;
+  optional float maxWCRank = 49;
+  optional int32 nextFreeUpgradeTimestamp = 50;
+  repeated string unlockedRaces = 51;
+  optional int32 totalTime = 52;
+  repeated string unlockedVehicles = 53;
+  optional int32 totalGemsEarned = 54;
+  repeated string recentChallenges = 55;
+  repeated Achievement achievements = 56;
+  optional int32 totalCupVictories = 57;
+  optional int32 cloudSaveVersion = 58;
+}
+
+message VehicleStatus {
+  required string vehicleId = 1;
+  repeated UpgradeStatus upgrades = 2;
+  repeated VehicleCustomization customizations = 4;
+  optional VehicleStats vehicleStats = 5;
+  repeated DistanceHighscore distanceHighscores = 10;
+}
+
+message UpgradeStatus {
+  required string upgradeId = 1;
+  required int32 level = 2;
+  required int32 maxLevel = 3;
+}
+
+message VehicleStats {
+  repeated StringIntMap levelStars = 2;
+  repeated StringIntMap levelDivisionMedals = 3;
+  optional int32 flips = 4;
+  optional int32 backflips = 5;
+  optional int32 neckflips = 6;
+  optional float airtime = 7;
+  optional float wheelieTime = 8;
+  optional int32 racesFinished = 9;
+  optional int32 racesWon = 10;
+  optional int32 totalDistance = 11;
+}
+
+message DistanceHighscore {
+  required string levelId = 1;
+  required float distance = 2;
+}
+
+message StringIntMap {
+  required string key = 1;
+  required int32 value = 2;
+}
+
+message QualifyTime {
+  required string levelId = 1;
+  required float time = 2;
+}
+
+message RacePoints {
+  required string levelId = 1;
+  required int32 points = 2;
+}
+
+message MissionStatusMap {
+  required string levelId = 1;
+  required MissionStatus missionStatus = 2;
+}
+
+message MissionStatus {
+  required string missionId = 1;
+  optional float bestValue = 2;
+  optional int32 achievedLevel = 3;
+  optional float startingValue = 4;
+  optional string missionDefinitionId = 5;
+  repeated string allowedVehicleIds = 8;
+  repeated string allowedWorldIds = 9;
+  repeated string allowedLevelIds = 10;
+}
+
+message TournamentStatus {
+  optional string sessionId = 1;
+  required string tournamentId = 2;
+  repeated TournamentParticipant participants = 3;
+  optional int32 endTimeStamp = 4;
+  repeated Team teams = 5;
+  repeated LeaderboardItemData raceResults = 6;
+  optional int32 maxLadderPoints = 7;
+  optional int32 minLadderPoints = 8;
+  optional int32 startTimeStamp = 9;
+  optional int32 joinEndTimeStamp = 10;
+  optional int32 nJoined = 11;
+  optional float strengthOfField = 12;
+}
+
+message TournamentParticipant {
+  required string playerId = 1;
+  required string playerName = 2;
+  optional string teamId = 3;
+  optional int32 totalPoints = 4;
+  optional string flag = 5;
+  optional float WCRank = 6;
+  optional int32 latestPoints = 7;
+  optional string sessionId = 8;
+}
+
+message PublicPlayerProfile {
+  required string playerId = 1;
+  required string playerName = 2;
+  optional string flag = 3;
+  optional float WCRank = 4;
+  optional DriverCustomization driver = 5;
+}
+
+message Team {
+  required string id = 1;
+  required string name = 2;
+  optional int32 points = 3;
+  optional string icon = 4;
+}
+
+message TournamentPlayerStatus {
+  required string tournamentId = 1;
+  required string sessionId = 2;
+  repeated int32 remainingAttempts = 3;
+}
+
+message GameParameters {
+  optional int32 serverTime = 1;
+  repeated JsonObject jsonObjects = 2;
+}
+
+message JsonObject {
+  required string name = 1;
+  required string data = 2;
+}
+
+message DivisionStatus {
+  required int32 divisionNumber = 1;
+  required string levelId = 2;
+  repeated LeaderboardItemData leaderboardItems = 3;
+}
+
+message RaceEventStatus {
+  required string eventId = 1;
+  repeated int32 finishPositions = 2;
+  repeated TournamentParticipant participants = 3;
+  required string sessionId = 4;
+  optional bool isSpecial = 5;
+}
+
+message DailyToolboxStatus {
+  optional int32 state = 1 [default = 0];
+  optional int32 startTimestamp = 2 [default = 0];
+  optional int32 progress = 3 [default = 0];
+}
+
+message RewardStatus {
+  required string id = 1;
+  required int32 state = 2 [default = 0];
+  optional int32 startTimestamp = 3;
+  optional int32 type = 4 [default = 0];
+  optional string vehicleId = 5;
+  optional int32 target = 6;
+  optional int32 duration = 7;
+  optional int32 specialCupRewardTypeIndex = 8;
+}
+
+message RewardManagerStatus {
+  optional int32 nextRewardTimestamp = 1 [default = 0];
+  repeated RewardStatus rewards = 2;
+  optional DailyToolboxStatus dailyToolbox = 3;
+  optional int32 nextVideoAdTimestamp = 4;
+  optional int32 nextFreeChestTimeStamp = 5;
+  optional int32 videoSkipSpecialCupsRemaining = 6;
+  optional int32 nextVideoSkipsTimeStamp = 7;
+  optional int32 currentSpecialCupRewardIndex = 8;
+}
+
+message LeaderboardStandings {
+  required string levelId = 1;
+  optional int32 globalStanding = 2;
+  optional int32 localStanding = 3;
+  optional int32 friendsStanding = 4;
+}
+
+message Challenge {
+  optional string challengeId = 1;
+  optional int32 expirationTimeStamp = 2;
+  optional Replay challengerReplay = 3;
+  optional VehicleStatus vehicleStatus = 5;
+  optional int32 totalTries = 4;
+  optional int32 totalWins = 6;
+  optional int32 totalLosses = 7;
+  optional LeaderboardItemData yourBest = 8;
+}
+
+message Cup {
+  required string cupId = 1;
+  repeated string replayIds = 2;
+}

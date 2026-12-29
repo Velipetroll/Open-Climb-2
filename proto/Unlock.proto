@@ -1,0 +1,17 @@
+// Auto-extracted from references/libcocos2dcpp.so (Unlock.proto)
+syntax = "proto2";
+
+message Unlock {
+  enum Type {
+    DRIVER_HEAD = 0;
+    DRIVER_BODY = 1;
+    DRIVER_LEGS = 2;
+    CAR_ATTACHMENT = 3;
+    DRIVER_HAT = 4;
+    CAR_SPRITE = 5;
+  }
+
+  required Type type = 1;
+  required string id = 2;
+  optional int32 unlockState = 3;
+}
