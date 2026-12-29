@@ -30,8 +30,9 @@ struct FinishLineGfxExtras {
 };
 
 std::unordered_map<const FinishLineDefinition*, FinishLineGfxExtras>& finishLineGfxExtrasMap() {
-    static std::unordered_map<const FinishLineDefinition*, FinishLineGfxExtras> s_map;
-    return s_map;
+    // Heap-allocated so it outlives LevelManager::~LevelManager() during static teardown.
+    static auto* s_map = new std::unordered_map<const FinishLineDefinition*, FinishLineGfxExtras>();
+    return *s_map;
 }
 
 } // namespace
