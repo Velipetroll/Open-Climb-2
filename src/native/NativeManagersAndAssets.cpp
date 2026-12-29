@@ -1290,16 +1290,49 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                                 TransitionType::Fade);
                                         });
                                     }
-                                    if (auto* lbBtn = dynamic_cast<cocos2d::ui::Widget*>(findChildNode(itemNode, "leaderboardButton"))) {
-                                        lbBtn->setTouchEnabled(true);
-                                        lbBtn->setSwallowTouches(true);
-                                        lbBtn->setPropagateTouchEvents(false);
-                                        lbBtn->addClickEventListener([levelId](cocos2d::Ref*) {
+                                    if (auto* statsNode = findChildNode(itemNode, "stats")) {
+                                        statsNode->setLocalZOrder(10);
+                                    }
+                                    if (auto* lbNode = findChildNode(itemNode, "leaderboardButton")) {
+                                        if (auto* lbW = dynamic_cast<cocos2d::ui::Widget*>(lbNode)) {
+                                            lbW->setEnabled(true);
+                                            lbW->setBright(true);
+                                            lbW->setTouchEnabled(false); // handled directly below to avoid nested Button/ListView interception
+                                        }
+                                        lbNode->setLocalZOrder(100);
+                                        const float baseScaleX = lbNode->getScaleX();
+                                        const float baseScaleY = lbNode->getScaleY();
+                                        auto* lbListener = cocos2d::EventListenerTouchOneByOne::create();
+                                        lbListener->setSwallowTouches(true);
+                                        auto isHit = [lbNode](cocos2d::Touch* touch, float pad) -> bool {
+                                            if (!touch || !lbNode->isVisible()) return false;
+                                            cocos2d::Size sz = lbNode->getContentSize();
+                                            const float w = std::max(sz.width, 48.0f);
+                                            const float h = std::max(sz.height, 48.0f);
+                                            const cocos2d::Vec2 local = lbNode->convertToNodeSpace(touch->getLocation());
+                                            return cocos2d::Rect(-pad, -pad, w + pad * 2.0f, h + pad * 2.0f).containsPoint(local);
+                                        };
+                                        lbListener->onTouchBegan = [lbNode, isHit, baseScaleX, baseScaleY](cocos2d::Touch* touch, cocos2d::Event*) {
+                                            if (!isHit(touch, 10.0f)) {
+                                                return false;
+                                            }
+                                            lbNode->setScale(baseScaleX * 1.12f, baseScaleY * 1.12f);
+                                            return true;
+                                        };
+                                        lbListener->onTouchEnded = [lbNode, isHit, levelId, baseScaleX, baseScaleY](cocos2d::Touch* touch, cocos2d::Event*) {
+                                            lbNode->setScale(baseScaleX, baseScaleY);
+                                            if (!isHit(touch, 18.0f)) {
+                                                return;
+                                            }
                                             AudioManager::getInstance().playEffect("button-click", false, 1.0f, 1.0f);
                                             if (auto* d = cocos2d::Director::getInstance(); d && d->getRunningScene()) {
                                                 openLeaderboardPopupForLevel(d->getRunningScene(), levelId);
                                             }
-                                        });
+                                        };
+                                        lbListener->onTouchCancelled = [lbNode, baseScaleX, baseScaleY](cocos2d::Touch*, cocos2d::Event*) {
+                                            lbNode->setScale(baseScaleX, baseScaleY);
+                                        };
+                                        lbNode->getEventDispatcher()->addEventListenerWithSceneGraphPriority(lbListener, lbNode);
                                     }
                                     ++stageNum;
                                 } else {
