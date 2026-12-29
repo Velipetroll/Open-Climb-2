@@ -1260,13 +1260,15 @@ CupGridItem* cupGridItemCreate(RaceEventDefinition* evDef, MainMenuSelectLevel* 
                                     if (auto* img10 = findChildNode(itemNode, "Image_10"); img10 && img10->getParent()) {
                                         if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
                                             timeLbl->setPosition(img10->getPosition());
-                                            timeLbl->setTextColor(cocos2d::Color4B(40, 40, 40, 255));
+                                            timeLbl->setTextColor(cocos2d::Color4B::WHITE);
+                                            timeLbl->enableOutline(cocos2d::Color4B::BLACK, 2);
                                             img10->getParent()->addChild(timeLbl, img10->getLocalZOrder() + 1);
                                         }
                                     } else if (auto* statsNode = findChildNode(itemNode, "stats")) {
                                         if (auto* timeLbl = cocos2d::ui::Text::create(timeStr, "Font/AgencyFB-SuperBold.ttf", 24.0f)) {
                                             timeLbl->setPosition(cocos2d::Vec2::ZERO);
-                                            timeLbl->setTextColor(cocos2d::Color4B(40, 40, 40, 255));
+                                            timeLbl->setTextColor(cocos2d::Color4B::WHITE);
+                                            timeLbl->enableOutline(cocos2d::Color4B::BLACK, 2);
                                             statsNode->addChild(timeLbl);
                                         }
                                     }
