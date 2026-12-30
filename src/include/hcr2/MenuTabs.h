@@ -106,6 +106,7 @@ bool         cupGridItemIsUnlocked(CupGridItem* item);
 bool         cupGridItemHasUnshownUnlock(CupGridItem* item);
 void         cupGridItemSetClickCallback(CupGridItem* item, std::function<void(CupGridItem*)> cb);
 void         cupGridItemHandleSuperCupClick(CupsTab* self, CupGridItem* item);
+void         cupGridItemAnimateLeagueChange(CupGridItem* item);
 
 // FreeToolbox / DailyToolbox node attachment (un-ported)
 void          freeToolboxAttach(cocos2d::Node* node);

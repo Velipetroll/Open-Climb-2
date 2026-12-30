@@ -94,7 +94,7 @@ public:
             m_buffers[relPath] = 0;
             return 0;
         }
-        const ALenum format = (vi->channels == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+        const int channels = vi->channels;
         const ALsizei freq = static_cast<ALsizei>(vi->rate);
 
         std::vector<char> pcm;
@@ -111,9 +111,27 @@ public:
             return 0;
         }
 
+        // Up-mix 2D mono SFX to dual-mono STEREO16 so OpenAL Soft bypasses 3D/Ambisonics
+        // spatialization (-4.50 dB attenuation) and matches Android SoundPool's 0 dB dual-mono output.
+        if (channels == 1) {
+            const size_t sampleCount = pcm.size() / sizeof(int16_t);
+            std::vector<int16_t> stereo(sampleCount * 2u);
+            const auto* mono = reinterpret_cast<const int16_t*>(pcm.data());
+            for (size_t i = 0; i < sampleCount; ++i) {
+                stereo[i * 2u]      = mono[i];
+                stereo[i * 2u + 1u] = mono[i];
+            }
+            ALuint buf = 0;
+            alGenBuffers(1, &buf);
+            alBufferData(buf, AL_FORMAT_STEREO16, stereo.data(),
+                         static_cast<ALsizei>(stereo.size() * sizeof(int16_t)), freq);
+            m_buffers[relPath] = buf;
+            return buf;
+        }
+
         ALuint buf = 0;
         alGenBuffers(1, &buf);
-        alBufferData(buf, format, pcm.data(), static_cast<ALsizei>(pcm.size()), freq);
+        alBufferData(buf, AL_FORMAT_STEREO16, pcm.data(), static_cast<ALsizei>(pcm.size()), freq);
         m_buffers[relPath] = buf;
         return buf;
     }
@@ -137,17 +155,18 @@ public:
         }
         m_nextSlot = (slot + 1) % kMaxSfxSources;
 
+        const float g = std::clamp(gain, 0.0f, 1.0f);
         ALuint src = m_sfxSources[slot];
         alSourceStop(src);
         alSourcei(src, AL_BUFFER, static_cast<ALint>(buf));
         alSourcei(src, AL_LOOPING, loop ? AL_TRUE : AL_FALSE);
-        alSourcef(src, AL_PITCH, std::clamp(pitch, 0.25f, 4.0f));
-        alSourcef(src, AL_GAIN, std::clamp(gain, 0.0f, 2.0f));
+        alSourcef(src, AL_PITCH, std::clamp(pitch, 0.5f, 2.0f));
+        alSourcef(src, AL_GAIN, std::clamp(g * m_masterEffectsVol, 0.0f, 1.0f));
         alSourcePlay(src);
 
         const uint32_t id = ++m_nextId;
         m_idToSlot[id] = slot;
-        m_slotVol[slot] = std::clamp(gain, 0.0f, 2.0f);
+        m_slotVol[slot] = g;
         m_slotId[slot] = id;
         return id;
     }
@@ -181,24 +200,24 @@ public:
     void setEffectRate(uint32_t id, float pitch) {
         auto it = m_idToSlot.find(id);
         if (it != m_idToSlot.end() && m_slotId[it->second] == id) {
-            alSourcef(m_sfxSources[it->second], AL_PITCH, std::clamp(pitch, 0.25f, 4.0f));
+            alSourcef(m_sfxSources[it->second], AL_PITCH, std::clamp(pitch, 0.5f, 2.0f));
         }
     }
 
     void setEffectVolume(uint32_t id, float gain) {
         auto it = m_idToSlot.find(id);
         if (it != m_idToSlot.end() && m_slotId[it->second] == id) {
-            const float g = std::clamp(gain, 0.0f, 2.0f);
+            const float g = std::clamp(gain, 0.0f, 1.0f);
             m_slotVol[it->second] = g;
-            alSourcef(m_sfxSources[it->second], AL_GAIN, g);
+            alSourcef(m_sfxSources[it->second], AL_GAIN, std::clamp(g * m_masterEffectsVol, 0.0f, 1.0f));
         }
     }
 
     void setMasterEffectsVolume(float vol) {
+        m_masterEffectsVol = std::clamp(vol, 0.0f, 1.0f);
         if (!m_ready) return;
-        const float v = std::clamp(vol, 0.0f, 1.0f);
         for (int i = 0; i < kMaxSfxSources; ++i) {
-            alSourcef(m_sfxSources[i], AL_GAIN, m_slotVol[i] * v);
+            alSourcef(m_sfxSources[i], AL_GAIN, std::clamp(m_slotVol[i] * m_masterEffectsVol, 0.0f, 1.0f));
         }
     }
 
@@ -279,6 +298,7 @@ private:
     ALuint      m_sfxSources[kMaxSfxSources]{};
     float       m_slotVol[kMaxSfxSources]{};
     uint32_t    m_slotId[kMaxSfxSources]{};
+    float       m_masterEffectsVol = 1.0f;
     int         m_nextSlot = 0;
     uint32_t    m_nextId   = 1u;
     std::unordered_map<std::string, ALuint> m_buffers;
@@ -368,9 +388,8 @@ void AudioManager::setEffectVolume(uint32_t soundId, float volume) {
     for (const auto& kv : m_sounds) {
         const SoundDefinition* def = kv.second;
         if (def != nullptr && def->lastSoundId == soundId) {
-            const float baseVol  = volume * m_effectsVolume;
-            const float randMul  = audioRng()(def->minVolume, def->maxVolume);
-            OpenALBackend::get().setEffectVolume(soundId, baseVol * randMul);
+            const float randMul = audioRng()(def->minVolume, def->maxVolume);
+            OpenALBackend::get().setEffectVolume(soundId, volume * randMul);
             return;
         }
     }
@@ -383,7 +402,9 @@ void AudioManager::pauseAudio() {
 }
 
 void AudioManager::resumeAudio() {
-    OpenALBackend::get().resumeMusic();
+    if (!m_musicMuted) {
+        OpenALBackend::get().resumeMusic();
+    }
     OpenALBackend::get().resumeAllEffects();
     m_isPaused = false;
 }
@@ -483,9 +504,8 @@ uint32_t AudioManager::playEffect(const std::string& name, bool loop, float volu
     const int32_t idx    = (maxIdx > 0) ? audioRng()(0, maxIdx) : 0;
     const std::string fullPath = "audio/" + def->files[static_cast<size_t>(idx)] + ".ogg";
 
-    const float baseVol  = volume * m_effectsVolume;
     const float randMul  = audioRng()(def->minVolume, def->maxVolume);
-    const float finalVol = baseVol * randMul;
+    const float finalVol = volume * randMul;
 
     const uint32_t soundId = OpenALBackend::get().playEffect(fullPath, loop, pitch, finalVol);
     def->lastSoundId = soundId;

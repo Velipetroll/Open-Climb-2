@@ -957,6 +957,40 @@ public:
         }
     }
 
+    void animateLeagueChange() {
+        if (!root) {
+            return;
+        }
+        const char* csbName = isSuperCup ? "race_event_special_cup.csb" : "race_event_list_item.csb";
+        auto* tl = cocos2d::CSLoader::createTimeline(csbName);
+        if (!tl) {
+            auto& gd = GameData::getInstance();
+            const int32_t wcRank = static_cast<int32_t>(PlayerInfo::getInstance().getWcRank());
+            if (LeagueDefinition* curLeague = gd.getLeagueByRank(wcRank)) {
+                loadUiTexture(findChildNode(root, "itemGfx"), curLeague->cupBackground);
+            }
+            return;
+        }
+        tl->play("cupUpgradeStart", false);
+        AudioManager::getInstance().playEffect("cup-item-changed", false, 1.0f, 1.0f);
+        cocos2d::RefPtr<NativeCupGridItem> selfRef(this);
+        tl->setLastFrameCallFunc([selfRef, csbName]() {
+            if (!selfRef || !selfRef->root) {
+                return;
+            }
+            auto& gd = GameData::getInstance();
+            const int32_t wcRank = static_cast<int32_t>(PlayerInfo::getInstance().getWcRank());
+            if (LeagueDefinition* curLeague = gd.getLeagueByRank(wcRank)) {
+                loadUiTexture(findChildNode(selfRef->root, "itemGfx"), curLeague->cupBackground);
+            }
+            if (auto* endTl = cocos2d::CSLoader::createTimeline(csbName)) {
+                endTl->play("cupUpgradeEnd", false);
+                selfRef->root->runAction(endTl);
+            }
+        });
+        root->runAction(tl);
+    }
+
     void updateRemainingTimeLabel() {
         if (!evDef || !root) {
             return;
@@ -1583,6 +1617,15 @@ void cupGridItemHandleSuperCupClick(CupsTab* self, CupGridItem* item) {
         }
         default:
             break;
+    }
+}
+
+void cupGridItemAnimateLeagueChange(CupGridItem* item) {
+    if (!item) {
+        return;
+    }
+    if (auto* node = dynamic_cast<NativeCupGridItem*>(reinterpret_cast<cocos2d::ui::Layout*>(item))) {
+        node->animateLeagueChange();
     }
 }
 

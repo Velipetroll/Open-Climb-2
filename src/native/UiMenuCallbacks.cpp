@@ -526,6 +526,23 @@ void cupsTabOnOfflineBlockerFadedIn(CupsTab* self, cocos2d::Node* blocker) {
     (void)blocker;
 }
 
+void scheduleCupsTabLeagueChangeWave(CupsTab* self, float baseDelay) {
+    if (!self) {
+        return;
+    }
+    for (size_t i = 0; i < self->m_cupItems.size(); ++i) {
+        CupGridItem* item = self->m_cupItems[i];
+        if (!item) {
+            continue;
+        }
+        const float delay = baseDelay + static_cast<float>(i) * 0.1f;
+        const std::string key = "leagueChange_" + std::to_string(i);
+        self->scheduleOnce([item](float) {
+            detail::cupGridItemAnimateLeagueChange(item);
+        }, delay, key);
+    }
+}
+
 void cupsTabOnProgressDownTick(CupsTab* self, LeagueDefinition* oldLeague, LeagueDefinition* nextLeague, cocos2d::Node* oldIcon, cocos2d::Node* blocker, float dt) {
     (void)nextLeague;
     if (!self) {
@@ -573,6 +590,7 @@ void cupsTabOnProgressDownTick(CupsTab* self, LeagueDefinition* oldLeague, Leagu
                     }
                 }
                 self->m_isAnimatingProgress = 4;
+                scheduleCupsTabLeagueChangeWave(self, 0.0f);
             };
 
             if (oldIcon) {
@@ -662,6 +680,7 @@ void cupsTabOnProgressUpTick(CupsTab* self, LeagueDefinition* oldLeague, LeagueD
             } else {
                 finishLeagueUp();
             }
+            scheduleCupsTabLeagueChangeWave(self, 1.0f);
         }
     }
 

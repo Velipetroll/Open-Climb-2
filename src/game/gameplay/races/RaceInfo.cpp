@@ -1,4 +1,5 @@
 
+#include "hcr2/ExtraMode.h"
 #include "hcr2/RaceSession.h"
 
 #include <base/CCConsole.h>
@@ -407,9 +408,10 @@ void RaceInfo::fetchSinglePlayerDistanceGhosts(std::string vehicleId) {
 
     std::vector<std::shared_ptr<::Replay>> pbs =
         ReplayManager::getInstance().getPersonalBestsForLevel(m_levelId);
+    const bool unlimitedGhosts = isExtraModeEnabled();
     for (const std::shared_ptr<::Replay>& pb : pbs) {
         m_replays->push_back(pb);
-        if (m_replays->size() >= 6u) {
+        if (!unlimitedGhosts && m_replays->size() >= 6u) {
             break;
         }
     }
@@ -429,9 +431,10 @@ void RaceInfo::fetchTimeTrialGhosts(std::string vehicleId) {
 
     std::vector<std::shared_ptr<::Replay>> pbs =
         ReplayManager::getInstance().getPersonalBestsForLevel(m_levelId);
+    const bool unlimitedGhosts = isExtraModeEnabled();
     for (const std::shared_ptr<::Replay>& pb : pbs) {
         m_replays->push_back(pb);
-        if (m_replays->size() >= 6u) {
+        if (!unlimitedGhosts && m_replays->size() >= 6u) {
             break;
         }
     }

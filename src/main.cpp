@@ -9,6 +9,7 @@
 #include "hcr2/AudioAndTriggers.h"
 #include "hcr2/CustomizationAndMeta.h"
 #include "hcr2/DataManager.h"
+#include "hcr2/ExtraMode.h"
 #include "hcr2/GameplayHud.h"
 #include "hcr2/GameplayScenes.h"
 #include "hcr2/Level.h"
@@ -1913,6 +1914,9 @@ int main(int argc, char** argv) {
             mode = CleanPcApp::Mode::DeathResults;
         } else if (arg == "--test-retry") {
             mode = CleanPcApp::Mode::RetryCrash;
+        } else if (arg == "--extra") {
+            hcr2::setExtraModeEnabled(true);
+            std::printf("[EXTRA] Extra enhancements enabled\n");
         }
     }
 
